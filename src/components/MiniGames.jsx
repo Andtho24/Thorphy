@@ -322,9 +322,10 @@ function AnimatedYear({ year, show, tone, animate = true }) {
   );
 }
 
-function VsCard({ entry, show, tone, fresh, known }) {
+/* Coveret og teksten under ligger i hver sin rad, så VS-ringen kan sentreres på coverne. */
+function VsCover({ entry, tone, fresh, side }) {
   return (
-    <div className={`mx-auto w-full min-w-0 max-w-[260px] text-center ${fresh ? 'slide-in' : ''}`}>
+    <div className={`w-full max-w-[260px] ${side === 'a' ? 'justify-self-end' : 'justify-self-start'} ${fresh ? 'slide-in' : ''}`}>
       <div
         className={`overflow-hidden rounded-2xl shadow-[0_24px_60px_-28px_rgba(0,0,0,.95)] ring-2 transition ${
           tone === 'right' ? 'flash-right ring-cyan-400' : tone === 'wrong' ? 'shake ring-rose-400' : 'ring-white/10'
@@ -332,7 +333,14 @@ function VsCard({ entry, show, tone, fresh, known }) {
       >
         <Cover cover={entry.cover} title={entry.title} eager />
       </div>
-      <p className="mt-3 line-clamp-2 min-h-[2.6em] font-display text-lg font-bold leading-snug text-white sm:text-xl">{entry.title}</p>
+    </div>
+  );
+}
+
+function VsInfo({ entry, show, tone, fresh, known, side }) {
+  return (
+    <div className={`w-full min-w-0 max-w-[260px] self-start text-center ${side === 'a' ? 'justify-self-end' : 'justify-self-start'} ${fresh ? 'slide-in' : ''}`}>
+      <p className="line-clamp-2 min-h-[2.6em] font-display text-lg font-bold leading-snug text-white sm:text-xl">{entry.title}</p>
       <AnimatedYear year={entry.year} show={show} tone={tone} animate={!known} />
     </div>
   );
@@ -397,15 +405,18 @@ function HigherLower({ entries }) {
         <Chip icon={Trophy} label="Rekord" value={best} />
       </div>
 
-      <div className="relative mx-auto mt-4 grid max-w-[600px] grid-cols-2 gap-5 sm:gap-14">
-        <VsCard key={`a-${s.a.id}-${s.n}`} entry={s.a} show known fresh={s.n > 0} />
-        <VsCard key={`b-${s.b.id}-${s.n}`} entry={s.b} show={s.phase !== 'ask'} tone={s.phase === 'ask' ? null : s.phase} fresh />
+      <div className="mx-auto mt-4 grid max-w-[640px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 sm:gap-x-6">
+        <VsCover key={`ca-${s.a.id}-${s.n}`} entry={s.a} fresh={s.n > 0} side="a" />
         <span
-          className="pointer-events-none absolute left-1/2 top-[min(32%,130px)] z-10 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-ink-950 font-display text-lg font-extrabold text-cyan-300 shadow-[0_0_30px_rgba(34,211,238,.45)] ring-2 ring-cyan-400 sm:h-16 sm:w-16 sm:text-xl"
+          className="grid h-12 w-12 place-items-center rounded-full bg-ink-950 font-display text-base font-extrabold text-cyan-300 shadow-[0_0_30px_rgba(34,211,238,.45)] ring-2 ring-cyan-400 sm:h-16 sm:w-16 sm:text-xl"
           aria-hidden="true"
         >
           VS
         </span>
+        <VsCover key={`cb-${s.b.id}-${s.n}`} entry={s.b} tone={s.phase === 'ask' ? null : s.phase} fresh side="b" />
+        <VsInfo key={`ia-${s.a.id}-${s.n}`} entry={s.a} show known fresh={s.n > 0} side="a" />
+        <span aria-hidden="true" />
+        <VsInfo key={`ib-${s.b.id}-${s.n}`} entry={s.b} show={s.phase !== 'ask'} tone={s.phase === 'ask' ? null : s.phase} fresh side="b" />
       </div>
 
       <div className="mt-7" aria-live="polite">
