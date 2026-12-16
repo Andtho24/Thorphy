@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import Cover from './Cover';
 import { BLIND_SETS, NORSK, QUIZ, RELEASES } from '../lib/minigames';
-import { buildHLPool } from '../lib/pool';
+import { buildHLPool, titleKey } from '../lib/pool';
 import { hashStr } from '../lib/covers';
 import { CoverGuess, EmojiRiddle } from './GuessGames';
 import {
@@ -449,26 +449,35 @@ function HigherLower({ entries }) {
 }
 
 /* ---------- 3. Blind rangering ---------- */
-function setItems(set, games, rnd) {
-  if (set.fromReleases) return shuffle(RELEASES, rnd).slice(0, 5).map((r) => ({ label: r.t, title: r.t, cover: '' }));
+/** Elementene i en runde. Cover slås opp når de vises, så nye bilder i spillpoolen dukker opp med en gang. */
+function setItems(set, games, entries, rnd) {
+  if (set.fromReleases) return shuffle(entries, rnd).slice(0, 5).map((e) => ({ label: e.title, title: e.title }));
   if (set.fromLog) {
     const real = games.filter((g) => !g.sample);
     return shuffle(real, rnd)
       .slice(0, 5)
-      .map((g) => ({ label: g.title, title: g.title, cover: g.cover }));
+      .map((g) => ({ label: g.title, title: g.title }));
   }
   return shuffle(set.items, rnd)
     .slice(0, 5)
     .map((t) => ({ label: t }));
 }
 
-function BlindRank({ games }) {
+function BlindRank({ games, entries }) {
   const sets = useMemo(() => BLIND_SETS.filter((st) => !st.fromLog || games.filter((g) => !g.sample).length >= 5), [games]);
+  // Tittel → cover: spillene i loggen først, så spillpoolen og loggens ekte cover (de vinner).
+  const coverMap = useMemo(() => {
+    const m = new Map();
+    for (const g of games) if (!g.sample && g.cover) m.set(titleKey(g.title), g.cover);
+    for (const e of entries) if (e.cover) m.set(titleKey(e.title), e.cover);
+    return m;
+  }, [games, entries]);
+  const coverOf = (item) => coverMap.get(titleKey(item.title)) ?? '';
   const makeRound = (kind, setId) => {
     const seed = kind === 'daily' ? `blind-${todayKey()}` : `blind-${Date.now()}`;
     const rnd = rng(hashStr(seed));
     const set = setId ? sets.find((x) => x.id === setId) : kind === 'daily' ? sets[((dayIndex() % sets.length) + sets.length) % sets.length] : sets[Math.floor(rnd() * sets.length)];
-    return { kind, set, items: setItems(set, games, rnd), slots: [null, null, null, null, null], i: 0, last: null };
+    return { kind, set, items: setItems(set, games, entries, rnd), slots: [null, null, null, null, null], i: 0, last: null };
   };
   const [r, setR] = useState(() => makeRound('daily'));
   const done = r.i >= 5;
@@ -533,7 +542,7 @@ function BlindRank({ games }) {
                 className="rise relative mt-3 overflow-hidden rounded-3xl bg-gradient-to-br from-cyan-400/20 via-ink-800 to-ink-850 p-6 ring-1 ring-inset ring-cyan-400/40 sm:p-8"
               >
                 {cur.title && (
-                  <Cover cover={cur.cover} title={cur.title} className="mb-4 w-28 rounded-xl ring-1 ring-white/10 sm:w-32" />
+                  <Cover cover={coverOf(cur)} title={cur.title} eager className="mb-4 w-28 rounded-xl ring-1 ring-white/10 sm:w-32" />
                 )}
                 <p className="font-display text-[clamp(2rem,5vw,3.25rem)] font-extrabold leading-[1.05] text-white">{cur.label}</p>
                 <p className="mt-3 text-[15px] text-slate-300">Hvor skal den? Chatten skriver 1–5, eller trykk tallet på tastaturet.</p>
@@ -584,6 +593,7 @@ function BlindRank({ games }) {
                   >
                     {k + 1}
                   </span>
+                  {item?.title && <Cover cover={coverOf(item)} title={item.title} className="h-11 w-11 shrink-0 rounded-lg ring-1 ring-white/10" />}
                   <span className={`min-w-0 flex-1 truncate text-[17px] ${item ? 'font-semibold text-white' : 'text-slate-500'}`}>
                     {item ? item.label : free ? 'Ledig – trykk for å plassere her' : '–'}
                   </span>
@@ -707,7 +717,7 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
           {active === 'cover' && <CoverGuess games={games} pool={pool} editMode={editMode} onManagePool={onManagePool} />}
           {active === 'emoji' && <EmojiRiddle />}
           {active === 'hl' && <HigherLower key={poolKey} entries={entries} />}
-          {active === 'blind' && <BlindRank games={games} />}
+          {active === 'blind' && <BlindRank games={games} entries={entries} />}
         </div>
       </div>
     </section>
