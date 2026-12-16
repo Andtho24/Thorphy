@@ -26,8 +26,30 @@ const BOTS = new Set([
   'botrixoficial',
   'lumiastream',
   'pokemoncommunitygame',
+  // kjente «seer-botter» som henger i mange kanaler
+  'anotherttvviewer',
+  'lurxx',
+  'drapsnatt',
+  'v_and_k',
+  'aliceydra',
+  'kattah',
+  '0ax2',
+  'arctlco',
+  'creatisbot',
+  'elbierro',
+  'discordstreamercommunity',
+  'streamersdiscordcommunity',
+  'smallstreamersdccommunity',
 ]);
 export const isCounted = (login) => !!login && login !== CHANNEL && !BOTS.has(login);
+
+/** Typisk spam: «kjøp seere/følgere», promo-sider og lignende. Slike chattere blokkeres automatisk. */
+const SPAM =
+  /(best|cheap|buy|get|free|real|more)\W+(?:\w+\W+){0,4}(viewers|followers|follows|views|primes|subs|viewbot)|become famous|streamboo|dogehype|bigfollows|streamskill|twitchboost|viewerlabs|promotion for your (?:stream|channel)|upgrade your stream|onlyfans|crypto ?wallet/i;
+/** Lenker: fra en helt ny chatter telles ikke meldingen (de fleste spam-botter skriver bare én). */
+const LINK = /https?:\/\/|www\.|\b[a-z0-9-]{2,}\s?(?:\.|\(dot\)|\[dot\]| dot )\s?(?:com|net|org|ru|xyz|top|io|shop|store|live|tv|me|cc|ly|gg|site|online|pro|biz|info)\b/i;
+export const isSpam = (text) => SPAM.test(text || '');
+export const hasLink = (text) => LINK.test(text || '');
 
 const dayFmt = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Oslo', year: 'numeric', month: '2-digit', day: '2-digit' });
 /** Streamdagen skifter kl. 06, så en stream som går over midnatt teller som én dag. */
@@ -59,7 +81,7 @@ export function readableColor(hex) {
 
 /** Topplista for perioden: 'month' (denne måneden) eller 'total'. Skjulte chattere tas aldri med. */
 export function ranking(chatters, months, period, month = currentMonth()) {
-  const byId = new Map(chatters.filter((c) => !c.hidden).map((c) => [c.user_id, c]));
+  const byId = new Map(chatters.filter((c) => !c.hidden && !c.blocked).map((c) => [c.user_id, c]));
   const rows =
     period === 'total'
       ? [...byId.values()]
@@ -93,9 +115,18 @@ export function supabaseChatStore(sb) {
       }
       return { chatters, months: b.data || [] };
     },
+    needsMigration: false,
     async save(chatters, months) {
       if (chatters.length) {
-        const { error } = await sb.from('chatters').upsert(chatters, { onConflict: 'user_id' });
+        let { error } = await sb.from('chatters').upsert(chatters, { onConflict: 'user_id' });
+        if (error && /blocked/i.test(error.message || '')) {
+          // Eldre tabell uten «blocked»: lagre resten, og be admin kjøre chatten.sql på nytt.
+          this.needsMigration = true;
+          ({ error } = await sb.from('chatters').upsert(
+            chatters.filter((c) => !c.blocked).map(({ blocked, ...c }) => c),
+            { onConflict: 'user_id' },
+          ));
+        }
         if (error) throw error;
       }
       if (months.length) {
@@ -122,6 +153,22 @@ export function createTracker(store, { onChange = () => {} } = {}) {
   let lastSaved = null;
   let session = 0;
   let flushing = null;
+  let spam = 0;
+
+  /** Fjern fra (eller legg tilbake på) lista. En blokkert chatter telles aldri og mister grunnlegger-plassen. */
+  function setBlocked(id, v) {
+    const c = chatters.get(id);
+    if (!c) return;
+    c.blocked = !!v;
+    if (v) c.founder_no = null;
+    dirtyC.add(id);
+    emit();
+  }
+  /** Utestengt på Twitch: blokkeres her også. */
+  function banned({ userId, login }) {
+    const c = chatters.get(userId) || [...chatters.values()].find((x) => x.login === login);
+    if (c && !c.blocked) setBlocked(c.user_id, true);
+  }
 
   const snapshot = () => ({
     ready,
@@ -129,6 +176,7 @@ export function createTracker(store, { onChange = () => {} } = {}) {
     saveError,
     lastSaved,
     session,
+    spam,
     unsaved: dirtyC.size + dirtyM.size,
     chatters: [...chatters.values()],
     months: [...months.values()],
@@ -141,6 +189,26 @@ export function createTracker(store, { onChange = () => {} } = {}) {
       return;
     }
     if (!isCounted(msg.login)) return;
+    const known = chatters.get(msg.userId);
+    if (known?.blocked) return;
+    if (isSpam(msg.text)) {
+      if (known) {
+        spam += 1;
+        setBlocked(known.user_id, true);
+      } else {
+        // Lagres som blokkert, så den aldri får en plass eller poeng.
+        chatters.set(msg.userId, { user_id: msg.userId, login: msg.login, display_name: msg.displayName, color: msg.color || null, messages: 0, minutes: 0, days: 0, last_day: null, first_seen: msg.ts || Date.now(), last_seen: null, founder_no: null, hidden: false, blocked: true });
+        dirtyC.add(msg.userId);
+        spam += 1;
+        emit();
+      }
+      return;
+    }
+    if (!known && hasLink(msg.text)) {
+      spam += 1;
+      emit();
+      return;
+    }
     const ts = msg.ts || Date.now();
     const day = streamDay(ts);
     const month = monthOf(day);
@@ -250,7 +318,7 @@ export function createTracker(store, { onChange = () => {} } = {}) {
       emit();
     });
 
-  return { handle, flush, snapshot };
+  return { handle, flush, snapshot, setBlocked, banned };
 }
 
 /* ---------- Bare én fane teller om gangen ---------- */
