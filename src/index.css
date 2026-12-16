@@ -615,3 +615,238 @@ body {
     transition: none;
   }
 }
+
+/* ---------- Spillet kler siden ---------- */
+/* Registrerte farger, så de kan gli mykt over når du bytter spill. Utgangspunktet er cyan. */
+@property --gm {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(34 211 238);
+}
+@property --ga {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(56 189 248);
+}
+@property --gd {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: rgb(8 47 61);
+}
+@property --game-glow {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 0.75;
+}
+:root {
+  transition:
+    --gm 1.2s ease,
+    --ga 1.2s ease,
+    --gd 1.2s ease,
+    --game-glow 1.2s ease;
+}
+
+/* Menylinja: en tynn strek i spillets farger, og en svak farge i bakgrunnen. */
+.game-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, var(--gm) 28%, var(--ga) 72%, transparent 100%);
+  opacity: 0;
+  transition: opacity 0.8s ease;
+}
+.game-line::after {
+  content: '';
+  position: absolute;
+  left: 15%;
+  right: 15%;
+  top: -3px;
+  height: 7px;
+  background: inherit;
+  filter: blur(6px);
+  opacity: 0.7;
+}
+[data-game-theme] .game-line {
+  opacity: 0.95;
+}
+[data-game-theme='mono'] .game-line {
+  opacity: 0.6;
+}
+[data-game-theme] .site-header {
+  background-color: color-mix(in srgb, var(--gd) 38%, rgb(11 15 20 / 0.86));
+}
+.nav-underline {
+  background: var(--gm);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--gm) 70%, transparent);
+}
+
+/* Detaljer i «Spiller nå». */
+.game-text {
+  color: var(--gm);
+}
+.game-bar {
+  background: linear-gradient(90deg, var(--gm), var(--ga));
+  box-shadow: 0 0 14px color-mix(in srgb, var(--gm) 65%, transparent);
+}
+.game-glow {
+  position: absolute;
+  inset: -1.25rem;
+  border-radius: 2.5rem;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--gm) 55%, transparent), color-mix(in srgb, var(--ga) 18%, transparent) 70%, transparent);
+  filter: blur(28px);
+  pointer-events: none;
+  opacity: calc(0.55 + var(--game-glow) * 0.45);
+}
+.game-ring {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--gm) 45%, transparent),
+    0 30px 80px -30px color-mix(in srgb, var(--gm) 70%, transparent);
+  transition: box-shadow 0.4s ease;
+}
+.group:hover .game-ring,
+.group:focus-visible .game-ring {
+  box-shadow:
+    0 0 0 2px color-mix(in srgb, var(--gm) 85%, transparent),
+    0 30px 90px -24px color-mix(in srgb, var(--gm) 85%, transparent);
+}
+
+/* Coveret vipper mot musa, med en refleks der lyset treffer. */
+.tilt {
+  --hx: 0;
+  --hy: 0;
+  --mx: 50%;
+  --my: 50%;
+  perspective: 900px;
+}
+.tilt-inner {
+  transform: rotateX(calc(var(--hy) * -10deg)) rotateY(calc(var(--hx) * 12deg));
+  transform-style: preserve-3d;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
+}
+.tilt[data-light='on'] .tilt-inner {
+  transition-duration: 0.12s;
+}
+.tilt-sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(farthest-corner circle at var(--mx) var(--my), rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.04) 35%, rgba(0, 0, 0, 0.18) 90%);
+  mix-blend-mode: overlay;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.tilt[data-light='on'] .tilt-sheen {
+  opacity: 1;
+}
+
+/* Nordlyset bak «Spiller nå». */
+.aurora {
+  position: absolute;
+  inset: 0;
+  z-index: -10;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: var(--game-glow);
+}
+.aurora > span {
+  position: absolute;
+  border-radius: 9999px;
+  will-change: transform;
+}
+.aurora-1 {
+  width: 75vmax;
+  height: 55vmax;
+  left: -22vmax;
+  top: -32vmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--gm) 55%, transparent), transparent);
+  animation: aurora1 22s ease-in-out infinite alternate;
+}
+.aurora-2 {
+  width: 62vmax;
+  height: 48vmax;
+  right: -20vmax;
+  top: -24vmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ga) 46%, transparent), transparent);
+  animation: aurora2 28s ease-in-out infinite alternate;
+}
+.aurora-3 {
+  width: 85vmax;
+  height: 42vmax;
+  left: 8vmax;
+  bottom: -26vmax;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--gd) 85%, transparent), transparent);
+  animation: aurora3 34s ease-in-out infinite alternate;
+}
+.aurora > .aurora-band {
+  inset: -20% -25% 35% -25%;
+  border-radius: 0;
+  background: linear-gradient(
+    100deg,
+    transparent 14%,
+    color-mix(in srgb, var(--gm) 30%, transparent) 28%,
+    transparent 40%,
+    color-mix(in srgb, var(--ga) 26%, transparent) 56%,
+    transparent 68%,
+    color-mix(in srgb, var(--gm) 18%, transparent) 80%,
+    transparent 90%
+  );
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 85%);
+  filter: blur(26px);
+  mix-blend-mode: screen;
+  animation: auroraBand 26s ease-in-out infinite alternate;
+}
+.aurora > .aurora-fade {
+  inset: 0;
+  border-radius: 0;
+  background: linear-gradient(to bottom, rgb(11 15 20 / 0.2) 0%, rgb(11 15 20 / 0.5) 55%, rgb(11 15 20) 100%);
+}
+@keyframes aurora1 {
+  to {
+    transform: translate3d(12vmax, 6vmax, 0) scale(1.15);
+  }
+}
+@keyframes aurora2 {
+  to {
+    transform: translate3d(-10vmax, 8vmax, 0) scale(0.9);
+  }
+}
+@keyframes aurora3 {
+  to {
+    transform: translate3d(-8vmax, -6vmax, 0) scale(1.1);
+  }
+}
+@keyframes auroraBand {
+  0% {
+    transform: translateX(-6%) skewX(-8deg);
+  }
+  100% {
+    transform: translateX(6%) skewX(6deg);
+  }
+}
+[data-tab-hidden] .aurora > span {
+  animation-play-state: paused;
+}
+@media (max-width: 639px) {
+  .aurora > .aurora-band,
+  .aurora > .aurora-3 {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    transition: none;
+  }
+  .aurora > span {
+    animation: none;
+  }
+  .tilt-inner {
+    transform: none;
+    transition: none;
+  }
+}

@@ -3,6 +3,7 @@ import { CloudUpload, HardDriveUpload, LoaderCircle, TriangleAlert } from 'lucid
 import Header, { VIEW_HASH } from './components/Header';
 import TrophyShelf from './components/TrophyShelf';
 import TestLab, { TESTLAB } from './components/TestLab';
+import GameTheme from './components/GameTheme';
 import Wrapped, { WrappedBanner } from './components/Wrapped';
 import NowPlaying from './components/NowPlaying';
 import GameLibrary from './components/GameLibrary';
@@ -649,6 +650,7 @@ export default function App() {
   return (
     <div id="top" className="min-h-screen bg-ink-900 text-slate-100">
       {TESTLAB && <TestLab base={EMBEDDED?.games ?? []} onApply={setGames} />}
+      <GameTheme game={booting ? null : nowPlaying} />
       <Header
         view={view}
         editMode={editMode}

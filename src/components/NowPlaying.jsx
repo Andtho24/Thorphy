@@ -1,31 +1,45 @@
 import { CalendarClock, ChevronRight, Clock, Flag, Gamepad2, Info, ListPlus, Pencil, Play, Plus, Radio, Trophy } from 'lucide-react';
 import Cover, { coverVars, useCoverColor, useCoverSrc } from './Cover';
+import { usePointerLight } from './Holo';
 import { Chip, LiveDot, PlatformBadge } from './ui';
 import { CHANNEL, platformInfo } from '../lib/constants';
 import { fmtHours, fmtMonth, trophyInfo, trophyLong } from '../lib/format';
 
+/** Bakgrunnen: coveret uskarpt som tekstur, og nordlys i spillets farger (fra GameTheme). */
 function Backdrop({ game }) {
   const src = useCoverSrc(game.cover, game.title);
   return (
-    <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
-      {src && <img src={src} alt="" className="h-full w-full scale-125 object-cover opacity-40 blur-3xl saturate-150" />}
-      <div className="absolute inset-0 bg-gradient-to-b from-ink-900/30 via-ink-900/75 to-ink-900" />
-    </div>
+    <>
+      <div className="pointer-events-none absolute inset-0 -z-20" aria-hidden="true">
+        {src && <img src={src} alt="" className="h-full w-full scale-125 object-cover opacity-20 blur-3xl saturate-150" />}
+      </div>
+      <div className="aurora" aria-hidden="true">
+        <span className="aurora-1" />
+        <span className="aurora-2" />
+        <span className="aurora-3" />
+        <span className="aurora-band" />
+        <span className="aurora-fade" />
+      </div>
+    </>
   );
 }
 
-/** Coveret i «Spiller nå», med glød i coverets egen farge. */
+/** Coveret i «Spiller nå»: glød i spillets farger, og det vipper mot musa. */
 function HeroCover({ game, onOpen }) {
-  const { ready } = useCoverColor(game.cover, game.title);
+  const light = usePointerLight();
   return (
     <button
       type="button"
       onClick={() => onOpen(game.id)}
-      className="group relative mx-auto block w-full max-w-[240px] rounded-3xl sm:max-w-none"
+      {...light}
+      className="tilt group relative mx-auto block w-full max-w-[240px] rounded-3xl sm:max-w-none"
       aria-label={`Vis detaljer for ${game.title}`}
     >
-      <span className={`cover-glow ${ready ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />
-      <Cover cover={game.cover} title={game.title} eager className="cover-ring relative rounded-3xl" />
+      <span className="game-glow" aria-hidden="true" />
+      <span className="tilt-inner relative block rounded-3xl">
+        <Cover cover={game.cover} title={game.title} eager className="game-ring relative rounded-3xl" />
+        <span className="tilt-sheen" aria-hidden="true" />
+      </span>
     </button>
   );
 }
@@ -105,11 +119,9 @@ export default function NowPlaying({
   onRemoveSamples,
 }) {
   const trophy = game ? trophyInfo(game) : null;
-  const { rgb } = useCoverColor(game?.cover ?? '', game?.title ?? '');
   return (
     <section
       id="spiller-na"
-      style={game ? coverVars(rgb) : undefined}
       className="relative isolate overflow-hidden border-b border-white/[0.06]"
       aria-labelledby="np-title"
     >
@@ -120,8 +132,8 @@ export default function NowPlaying({
             <HeroCover game={game} onOpen={onOpen} />
 
             <div>
-              <p className="flex items-center gap-2.5 text-[15px] font-semibold text-cyan-300">
-                <LiveDot /> Spiller nå
+              <p className="game-text flex items-center gap-2.5 text-[15px] font-semibold">
+                <LiveDot game /> Spiller nå
               </p>
               <h1
                 id="np-title"
@@ -138,7 +150,7 @@ export default function NowPlaying({
               <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] text-slate-200">
                 {game.statusNote && (
                   <span className="flex items-center gap-2 font-medium">
-                    <Trophy size={18} className="shrink-0 text-cyan-300" />
+                    <Trophy size={18} className="game-text shrink-0" />
                     {game.statusNote}
                   </span>
                 )}
@@ -164,7 +176,7 @@ export default function NowPlaying({
                     aria-valuemax={100}
                     aria-label="Trofé-progresjon"
                   >
-                    <div className="cover-bar h-full rounded-full transition-[background-color] duration-700" style={{ width: `${trophy.pct}%` }} />
+                    <div className="game-bar h-full rounded-full transition-[width] duration-700" style={{ width: `${trophy.pct}%` }} />
                   </div>
                 </div>
               )}
