@@ -23,3 +23,26 @@ export function buildHLPool(games, pool) {
   }
   return [...map.values()];
 }
+
+/**
+ * Spillene til «Gjett coveret»: alt med ekte coverbilde fra spillpoolen og loggen
+ * (også spill i loggen uten utgivelsesår). Hver tittel bare én gang.
+ */
+export function buildCoverPool(games, pool) {
+  const map = new Map();
+  for (const e of buildHLPool(games, pool)) if (hasRealCover(e.cover)) map.set(titleKey(e.title), { id: e.id, title: e.title, cover: e.cover });
+  for (const g of games) {
+    if (g.sample || !hasRealCover(g.cover)) continue;
+    const k = titleKey(g.title);
+    if (!map.has(k)) map.set(k, { id: `game:${g.id}`, title: g.title, cover: g.cover });
+  }
+  return [...map.values()];
+}
+
+/** Alle titler som kan brukes som feil svaralternativer. */
+export function allTitles(games, pool) {
+  const map = new Map();
+  for (const e of buildHLPool(games, pool)) map.set(titleKey(e.title), e.title);
+  for (const g of games) if (!g.sample && g.title) map.set(titleKey(g.title), g.title);
+  return [...map.values()];
+}

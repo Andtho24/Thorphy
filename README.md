@@ -64,12 +64,15 @@ Siden har fire visninger i toppmenyen: `#forside`, `#alle-spill`, `#topplista` o
 
 - **Dagens spillquiz:** 7 spørsmål som er like for alle hele dagen, alltid med 1–2 spørsmål om norsk spillhistorie. Chatten svarer A–D, og du kan trykke A–D på tastaturet. Spørsmålene roterer, så det går over en uke før noe kommer igjen.
 - **Høyere eller lavere:** to cover side om side, og du gjetter om spillet til høyre kom ut tidligere eller senere. Spillene hentes fra den innebygde lista, fra spillpoolen og fra loggen din (spill med bilde og utgivelsesår). Rekorden lagres i nettleseren.
+- **Gjett coveret:** et cover vises tett innzoomet og zoomer ut i fem steg. Jo tidligere riktig svar, jo flere poeng (5 til 1). Bruker ekte coverbilder fra loggen og spillpoolen, og trenger minst 4.
+- **Emoji-gåten:** et spill beskrevet med fire emojier som kommer én og én. Svar tidlig for flere poeng (4 til 1). Gåtene ligger i `EMOJI` i `src/lib/minigames.js`.
+- **Med alternativer eller fritt gjett:** i Gjett coveret og Emoji-gåten kan du velge A–D-alternativer, eller la chatten skrive svaret og trykke «Chatten har svaret» når noen treffer.
 - **Blind rangering:** fem ting fra et tema kommer én og én, og du plasserer hver på 1–5 uten å vite hva som kommer etterpå. Dagens tema er likt for alle.
 - **Del resultat** kopierer en kort tekst du kan lime inn i chatten.
 
 **Administrer spillpool** (bare for admin) viser hvilke spill som mangler bilde. Der kan du laste opp cover og legge til nye spill med tittel, år og bilde. Med Supabase lagres de i `higher_lower_games` og bøtta `covers`. I Claude-versjonen lagres de i siden.
 
-Spørsmål, temaer og den innebygde spillista ligger i `src/lib/minigames.js` (`QUIZ`, `NORSK`, `BLIND_SETS`, `RELEASES`).
+Spørsmål, temaer, emoji-gåter og den innebygde spillista ligger i `src/lib/minigames.js` (`QUIZ`, `NORSK`, `EMOJI`, `BLIND_SETS`, `RELEASES`).
 
 ## Fullført-visning for stream
 
@@ -91,6 +94,8 @@ src/
     Header.jsx            toppmeny: Forside / Alle spill / Topplista / Minispill
     NowPlaying.jsx        «Spiller nå» og «Neste i køen» på forsiden
     MiniGames.jsx         siden «Minispill»: quiz, høyere eller lavere, blind rangering
+    GuessGames.jsx        Gjett coveret og Emoji-gåten
+    miniShared.jsx        felles deler: poengtellere, Del resultat, konfetti
     PoolAdmin.jsx         «Administrer spillpool»: bilder og nye spill til høyere eller lavere
     LoginModal.jsx        admin-innlogging med Supabase
     StatsDashboard.jsx    statistikk som regnes ut fra spillene

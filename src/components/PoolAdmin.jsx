@@ -34,7 +34,7 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
   const readImage = async (file) => {
     setError('');
     try {
-      const r = await processImageFile(file, 640);
+      const r = await processImageFile(file, 800);
       return { blob: r.blob, dataUrl: r.dataUrl };
     } catch (e) {
       setError(e.message || 'Kunne ikke lese bildet.');

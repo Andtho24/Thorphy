@@ -18,132 +18,32 @@ import {
   Shuffle,
   Trophy,
   X,
+  Smile,
+  ZoomOut,
 } from 'lucide-react';
 import Cover from './Cover';
 import { BLIND_SETS, NORSK, QUIZ, RELEASES } from '../lib/minigames';
 import { buildHLPool } from '../lib/pool';
 import { hashStr } from '../lib/covers';
-
-const LETTERS = ['A', 'B', 'C', 'D'];
-const pad = (n) => String(n).padStart(2, '0');
-const todayKey = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-};
-const todayLabel = () => new Date().toLocaleDateString('nb-NO', { weekday: 'long', day: 'numeric', month: 'long' });
-const dayIndex = () => {
-  const d = new Date();
-  return Math.floor((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 0, 1)) / 86400000);
-};
-const reduceMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-const isTyping = (el) => ['INPUT', 'TEXTAREA', 'SELECT'].includes(el?.tagName);
-const readNum = (key) => {
-  try {
-    return Number(localStorage.getItem(key)) || 0;
-  } catch {
-    return 0;
-  }
-};
-const writeNum = (key, n) => {
-  try {
-    localStorage.setItem(key, String(n));
-  } catch {
-    /* ikke kritisk */
-  }
-};
-
-function rng(seed) {
-  let a = seed >>> 0 || 1;
-  return () => {
-    a = (a + 0x6d2b79f5) | 0;
-    let t = Math.imul(a ^ (a >>> 15), 1 | a);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-function shuffle(arr, rnd) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rnd() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-const take = (arr, start, n) => Array.from({ length: n }, (_, i) => arr[(start + i) % arr.length]);
-
-/* ---------- Felles byggeklosser ---------- */
-function Chip({ icon: Icon, label, value, accent }) {
-  return (
-    <span className="inline-flex items-center gap-2 rounded-xl bg-white/[0.04] px-3 py-1.5 ring-1 ring-inset ring-white/[0.08]">
-      <Icon size={16} className={accent ? 'text-cyan-300' : 'text-slate-400'} />
-      <span className="text-[13px] text-slate-400">{label}</span>
-      <b key={value} className={`pop font-display text-lg leading-none tabular-nums ${accent ? 'text-cyan-300' : 'text-white'}`}>
-        {value}
-      </b>
-    </span>
-  );
-}
-
-function ShareButton({ text, label = 'Del resultat' }) {
-  const [state, setState] = useState('idle');
-  const areaRef = useRef(null);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setState('copied');
-      setTimeout(() => setState('idle'), 2200);
-    } catch {
-      setState('manual');
-      setTimeout(() => areaRef.current?.select(), 30);
-    }
-  };
-  return (
-    <div className="flex flex-col items-center gap-2">
-      <button type="button" onClick={copy} className="btn-primary h-12 px-5">
-        {state === 'copied' ? <Check size={18} /> : <Share2 size={18} />}
-        {state === 'copied' ? 'Kopiert – lim inn i chatten' : label}
-      </button>
-      {state === 'manual' && (
-        <div className="w-full max-w-md">
-          <label htmlFor="share-text" className="mb-1 block text-[13px] text-slate-400">
-            Kopier teksten og lim den inn i chatten:
-          </label>
-          <textarea id="share-text" ref={areaRef} readOnly value={text} rows={4} className="field h-auto resize-none py-2 font-mono text-[13px]" />
-        </div>
-      )}
-    </div>
-  );
-}
-
-function Confetti() {
-  const bits = useMemo(
-    () =>
-      Array.from({ length: 36 }, (_, i) => {
-        const a = (i / 36) * Math.PI * 2 + Math.random() * 0.3;
-        const d = 140 + Math.random() * 220;
-        return { dx: Math.cos(a) * d, dy: Math.sin(a) * d - 40, r: Math.random() * 720 - 360, c: ['#22d3ee', '#a5f3fc', '#ffffff', '#67e8f9'][i % 4], delay: Math.random() * 0.15 };
-      }),
-    [],
-  );
-  if (reduceMotion()) return null;
-  return (
-    <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-      {bits.map((b, i) => (
-        <span key={i} className="confetti" style={{ '--dx': `${b.dx}px`, '--dy': `${b.dy}px`, '--r': `${b.r}deg`, background: b.c, animationDelay: `${b.delay}s` }} />
-      ))}
-    </div>
-  );
-}
-
-function Panel({ children, className = '' }) {
-  return (
-    <div
-      className={`relative overflow-hidden rounded-3xl bg-gradient-to-b from-ink-800 to-ink-850 p-5 shadow-[0_30px_80px_-40px_rgba(0,0,0,.9)] ring-1 ring-inset ring-white/[0.08] sm:p-8 ${className}`}
-    >
-      {children}
-    </div>
-  );
-}
+import { CoverGuess, EmojiRiddle } from './GuessGames';
+import {
+  LETTERS,
+  pad,
+  todayKey,
+  todayLabel,
+  dayIndex,
+  reduceMotion,
+  isTyping,
+  readNum,
+  writeNum,
+  rng,
+  shuffle,
+  take,
+  Chip,
+  ShareButton,
+  Confetti,
+  Panel,
+} from './miniShared';
 
 /* ---------- 1. Dagens spillquiz ---------- */
 const GEN_ORDER = shuffle(QUIZ, rng(hashStr('generell-v2')));
@@ -700,6 +600,8 @@ function BlindRank({ games }) {
 /* ---------- Siden ---------- */
 const GAMES = [
   { id: 'quiz', label: 'Dagens spillquiz', sub: '7 spørsmål, alltid med norsk spillhistorie', icon: Brain, badge: 'Daglig' },
+  { id: 'cover', label: 'Gjett coveret', sub: 'Coveret zoomer ut steg for steg', icon: ZoomOut, badge: 'Nytt' },
+  { id: 'emoji', label: 'Emoji-gåten', sub: 'Hvilket spill skjuler seg i emojiene?', icon: Smile, badge: 'Nytt' },
   { id: 'hl', label: 'Høyere eller lavere', sub: 'Hvilket spill kom ut først?', icon: ArrowUpDown },
   { id: 'blind', label: 'Blind rangering', sub: 'Rangér fem ting uten å se resten', icon: ListOrdered, badge: 'Daglig' },
 ];
@@ -743,7 +645,7 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
                   Minispill
                 </h1>
                 <p className="mt-3 max-w-xl text-[17px] text-slate-300">
-                  Korte spill å spille sammen med chatten. Dagens quiz og dagens blinde rangering er like for alle hele dagen.
+                  Korte spill å spille sammen med chatten. Dagens runder er like for alle hele dagen, så alle kan sammenligne resultatene.
                 </p>
               </div>
               {editMode && (
@@ -753,8 +655,8 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
               )}
             </div>
 
-            <div role="tablist" aria-label="Velg minispill" className="mt-8 grid gap-3 sm:grid-cols-3">
-              {GAMES.map(({ id, label, sub, icon: Icon, badge }) => {
+            <div role="tablist" aria-label="Velg minispill" className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+              {GAMES.map(({ id, label, sub, icon: Icon, badge }, k) => {
                 const on = active === id;
                 return (
                   <button
@@ -763,25 +665,31 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
                     role="tab"
                     aria-selected={on}
                     onClick={() => choose(id)}
-                    className={`group relative flex items-center gap-3 rounded-2xl p-3.5 text-left ring-1 ring-inset transition sm:flex-col sm:items-start sm:p-4 ${
+                    className={`group relative flex flex-col items-start gap-2.5 rounded-2xl p-3.5 text-left ring-1 ring-inset transition sm:p-4 ${
+                      k === GAMES.length - 1 ? 'col-span-2 sm:col-span-1' : ''
+                    } ${
                       on
                         ? 'bg-cyan-400/10 shadow-[0_18px_50px_-24px_rgba(34,211,238,.6)] ring-cyan-400/60'
                         : 'bg-ink-850/80 ring-white/[0.08] hover:-translate-y-0.5 hover:ring-white/20'
                     }`}
                   >
                     <span
-                      className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl transition ${
+                      className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl transition ${
                         on ? 'bg-gradient-to-br from-cyan-300 to-cyan-500 text-ink-950' : 'bg-white/[0.06] text-slate-300 group-hover:text-cyan-200'
                       }`}
                     >
-                      <Icon size={22} />
+                      <Icon size={21} />
                     </span>
                     <span className="min-w-0">
-                      <span className={`block font-display text-lg font-bold ${on ? 'text-cyan-100' : 'text-white'}`}>{label}</span>
-                      <span className="block text-[13px] text-slate-400">{sub}</span>
+                      <span className={`block font-display text-[17px] font-bold leading-snug ${on ? 'text-cyan-100' : 'text-white'}`}>{label}</span>
+                      <span className="mt-0.5 hidden text-[13px] leading-snug text-slate-400 sm:block">{sub}</span>
                     </span>
                     {badge && (
-                      <span className="absolute right-3 top-3 rounded-full bg-white/[0.06] px-2 py-0.5 text-[13px] text-slate-300 ring-1 ring-inset ring-white/10">
+                      <span
+                        className={`absolute right-3 top-3 rounded-full px-2 py-0.5 text-[12px] font-semibold ring-1 ring-inset ${
+                          badge === 'Nytt' ? 'bg-cyan-400/15 text-cyan-200 ring-cyan-400/40' : 'bg-white/[0.06] text-slate-300 ring-white/10'
+                        }`}
+                      >
                         {badge}
                       </span>
                     )}
@@ -796,6 +704,8 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
       <div className="wrap py-8 lg:py-10">
         <div className="mx-auto max-w-5xl">
           {active === 'quiz' && <Quiz />}
+          {active === 'cover' && <CoverGuess games={games} pool={pool} editMode={editMode} onManagePool={onManagePool} />}
+          {active === 'emoji' && <EmojiRiddle />}
           {active === 'hl' && <HigherLower key={poolKey} entries={entries} />}
           {active === 'blind' && <BlindRank games={games} />}
         </div>
