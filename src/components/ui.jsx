@@ -5,12 +5,14 @@ import { FAMILY_COLOR, platformInfo } from '../lib/constants';
 import { PlatinumIcon } from './Platinum';
 import { fmtScore } from '../lib/format';
 
-export function LiveDot({ small = false, className = '' }) {
+export function LiveDot({ small = false, game = false, className = '' }) {
   const size = small ? 'h-2 w-2' : 'h-2.5 w-2.5';
+  // game: i fargen til spillet som spilles (--gm), ellers cyan.
+  const tint = game ? { background: 'var(--gm)' } : undefined;
   return (
     <span className={`relative inline-flex shrink-0 ${size} ${className}`} aria-hidden="true">
-      <span className="absolute inset-0 animate-ping rounded-full bg-cyan-400 opacity-70" />
-      <span className={`relative rounded-full bg-cyan-400 ${size}`} />
+      <span className="absolute inset-0 animate-ping rounded-full bg-cyan-400 opacity-70" style={tint} />
+      <span className={`relative rounded-full bg-cyan-400 ${size}`} style={tint} />
     </span>
   );
 }

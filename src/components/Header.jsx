@@ -23,7 +23,8 @@ export function BrandMark({ size = 'md' }) {
 
 export default function Header({ view, editMode, canEdit, viewerPreview, onTogglePreview, onAdd }) {
   return (
-    <header className="sticky top-[var(--lab-h,0px)] z-30 border-b border-white/[0.06] bg-ink-900/85 backdrop-blur-xl">
+    <header className="site-header sticky top-[var(--lab-h,0px)] z-30 border-b border-white/[0.06] bg-ink-900/85 backdrop-blur-xl transition-[background-color] duration-700">
+      <span className="game-line" aria-hidden="true" />
       <div className="wrap flex h-16 items-center gap-3">
         <a href="#forside" className="flex items-center gap-2.5 rounded-lg" aria-label={`${BRAND} – forside`}>
           <BrandMark />
@@ -43,7 +44,7 @@ export default function Header({ view, editMode, canEdit, viewerPreview, onToggl
               >
                 {n.label}
                 <span
-                  className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full transition ${active ? 'bg-cyan-400' : 'bg-transparent'}`}
+                  className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full transition ${active ? 'nav-underline' : 'bg-transparent'}`}
                 />
               </a>
             );
