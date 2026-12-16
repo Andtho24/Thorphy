@@ -32,6 +32,17 @@ Med Supabase lagres spillene, spillpoolen og bildene i en database. Du logger in
 
 Spill du fjerner fra spillpoolen, lagres som en rad i `higher_lower_games` med `cover_url = 'skjult'`, så tabellen trenger ingen nye kolonner.
 
+### Chatten: chatte-teller og Grunnleggerne
+
+Forsiden har en seksjon «Chatten» med Grunnleggerne (de ti første som skriver i chatten) og en toppliste over de mest aktive, denne måneden og totalt.
+
+- Kjør `supabase/chatten.sql` én gang i *SQL Editor* (etter `oppsett.sql`). Den lager tabellene `chatters` og `chat_months`.
+- Når du er logget inn som admin og har siden åpen, leser den Twitch-chatten til #thorsno anonymt (uten konto og nøkkel) og lagrer tallene hvert 15. sekund. Det trengs ikke noe program i bakgrunnen. Bare én fane teller om gangen, og du kan sette telleren på pause.
+- Poeng: 1 for hvert minutt man er aktiv i chatten (maks ett i minuttet, så spam lønner seg ikke) og 5 for hver stream man er med på. Streamdagen skifter kl. 06, så en stream over midnatt teller som én.
+- Din egen konto og kjente botter (Nightbot, StreamElements, Streamlabs med flere) telles ikke.
+- `!skjulmeg` i chatten skjuler en chatter fra siden, og `!vismeg` viser vedkommende igjen. En skjult grunnlegger vises som «Anonym grunnlegger».
+- Chatten vises bare på Supabase-siden. Claude-versjonen kan ikke koble til Twitch.
+
 Når Supabase er satt opp, vinner det over `games.json`. Supabase fungerer bare på egen hosting. Claude-versjonen kan ikke koble til andre nettsteder, så der lagres alt i selve siden som før.
 
 ### Legge til spill og bilder

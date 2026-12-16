@@ -1740,3 +1740,45 @@ body.tl-dragging * {
     transition: none;
   }
 }
+
+/* ---------- Chatten: Grunnleggerne og topplista ---------- */
+.founder-slot {
+  background: linear-gradient(135deg, rgba(34, 211, 238, 0.14), rgba(34, 211, 238, 0.03) 60%);
+  box-shadow:
+    inset 0 0 0 1px rgba(34, 211, 238, 0.3),
+    0 8px 24px -14px rgba(34, 211, 238, 0.55);
+}
+.founder-slot::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, 0.09) 48%, transparent 60%);
+  transform: translateX(-100%);
+  animation: founderSheen 6s ease-in-out infinite;
+}
+.founder-badge {
+  background: linear-gradient(135deg, #a5f3fc, #22d3ee 55%, #0891b2);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.55);
+}
+@keyframes founderSheen {
+  0%,
+  70% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+.chat-top {
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.13), rgba(34, 211, 238, 0.02));
+  box-shadow:
+    inset 0 0 0 1px rgba(34, 211, 238, 0.35),
+    0 0 26px -8px rgba(34, 211, 238, 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .founder-slot::after {
+    animation: none;
+    display: none;
+  }
+}
