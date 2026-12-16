@@ -1,0 +1,32 @@
+{
+  "app": "thorsno-spillogg",
+  "version": 1,
+  "games": [
+    {
+      "id": "ex-ghost-of-yotei",
+      "title": "Ratchet & Clank: Rift Apart",
+      "status": "playing",
+      "platform": "PS5",
+      "genre": "Action-Adventure",
+      "releaseYear": 2021,
+      "completedDate": "",
+      "plannedFor": "",
+      "hours": 8,
+      "platinum": false,
+      "progress": 35,
+      "statusNote": "Første gjennomspilling",
+      "notes": "",
+      "ratings": {
+        "story": 7.5,
+        "gameplay": 7.5,
+        "visuals": 7.5,
+        "audio": 7.5,
+        "immersion": 7.5
+      },
+      "cover": "",
+      "sample": false,
+      "addedAt": 1793574000000,
+      "updatedAt": 1797341398193
+    }
+  ]
+}

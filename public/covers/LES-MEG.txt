@@ -1,0 +1,2 @@
+Legg coverbilder her (helst 1024 × 1024, .webp eller .jpg).
+I skjemaet på siden velger du «Bilde-URL» og skriver for eksempel: covers/ratchet-and-clank.webp

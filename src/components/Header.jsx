@@ -1,0 +1,115 @@
+import { Eye, EyeOff, Plus, Radio, Trophy } from 'lucide-react';
+import { BRAND, CHANNEL } from '../lib/constants';
+
+export const NAV = [
+  { id: 'home', label: 'Forside', href: '#forside' },
+  { id: 'games', label: 'Alle spill', href: '#alle-spill' },
+  { id: 'top', label: 'Topplista', href: '#topplista' },
+  { id: 'mini', label: 'Minispill', href: '#minispill' },
+];
+export const VIEW_HASH = Object.fromEntries(NAV.map((n) => [n.id, n.href]));
+
+export function BrandMark({ size = 'md' }) {
+  return (
+    <span className="flex items-center gap-2.5">
+      <span className={`grid place-items-center rounded-lg bg-cyan-400 text-ink-950 ${size === 'lg' ? 'h-10 w-10' : 'h-9 w-9'}`}>
+        <Trophy size={size === 'lg' ? 21 : 19} strokeWidth={2.4} />
+      </span>
+      <span className="font-display text-xl font-bold tracking-tight text-white">{BRAND}</span>
+    </span>
+  );
+}
+
+export default function Header({ view, editMode, canEdit, viewerPreview, onTogglePreview, onAdd }) {
+  return (
+    <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink-900/85 backdrop-blur-xl">
+      <div className="wrap flex h-16 items-center gap-3">
+        <a href="#forside" className="flex items-center gap-2.5 rounded-lg" aria-label={`${BRAND} – forside`}>
+          <BrandMark />
+        </a>
+
+        <nav className="ml-6 hidden h-full items-center gap-1 md:flex" aria-label="Hovedmeny">
+          {NAV.map((n) => {
+            const active = view === n.id;
+            return (
+              <a
+                key={n.id}
+                href={n.href}
+                aria-current={active ? 'page' : undefined}
+                className={`relative flex h-full items-center px-3.5 text-[15px] font-semibold transition ${
+                  active ? 'text-white' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                {n.label}
+                <span
+                  className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full transition ${active ? 'bg-cyan-400' : 'bg-transparent'}`}
+                />
+              </a>
+            );
+          })}
+        </nav>
+
+        <div className="ml-auto flex items-center gap-1.5">
+          <a
+            href={CHANNEL.twitch}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={`h-11 items-center gap-2 rounded-lg px-3 text-[15px] text-slate-300 transition hover:bg-white/5 hover:text-white lg:inline-flex ${
+              editMode ? 'hidden' : 'inline-flex'
+            }`}
+          >
+            <Radio size={16} /> Twitch
+          </a>
+
+          {canEdit && (
+            <button
+              type="button"
+              onClick={onTogglePreview}
+              aria-pressed={viewerPreview}
+              title={viewerPreview ? 'Tilbake til redigering' : 'Se siden slik seerne ser den'}
+              className={`inline-flex h-11 items-center gap-2 rounded-lg px-3 text-[15px] font-medium transition ${
+                viewerPreview
+                  ? 'bg-cyan-400/10 text-cyan-300 ring-1 ring-inset ring-cyan-400/50 hover:bg-cyan-400/15'
+                  : 'text-slate-300 hover:bg-white/5 hover:text-white'
+              }`}
+            >
+              {viewerPreview ? <EyeOff size={17} /> : <Eye size={17} />}
+              <span className={viewerPreview ? 'hidden sm:inline' : 'hidden xl:inline'}>
+                {viewerPreview ? 'Avslutt seervisning' : 'Seervisning'}
+              </span>
+            </button>
+          )}
+
+          {editMode && (
+            <button type="button" onClick={onAdd} className="btn-primary ml-1 px-3.5">
+              <Plus size={18} strokeWidth={2.6} />
+              <span className="sm:hidden">Legg til</span>
+              <span className="hidden sm:inline">Legg til spill</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Mobil: menyen får egen rad så den alltid er synlig */}
+      <nav className="border-t border-white/[0.06] md:hidden" aria-label="Hovedmeny">
+        <div className="wrap grid grid-cols-4 gap-1.5 py-2">
+          {NAV.map((n) => {
+            const active = view === n.id;
+            return (
+              <a
+                key={n.id}
+                href={n.href}
+                aria-current={active ? 'page' : undefined}
+                className={`flex h-11 items-center justify-center whitespace-nowrap rounded-xl px-0.5 text-[14px] font-semibold transition ${
+                  active ? 'bg-cyan-400/10 text-cyan-300 ring-1 ring-inset ring-cyan-400/50' : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                }`}
+              >
+                {n.label}
+              </a>
+            );
+          })}
+        </div>
+      </nav>
+    </header>
+  );
+}

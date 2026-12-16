@@ -1,0 +1,37 @@
+/*
+ * Malen for den publiserte siden. Brukes både av byggeskriptet
+ * (scripts/assemble.mjs) og av siden selv når den lagrer en ny versjon:
+ * spillene ligger som JSON i <script id="thorsno-data">, og koden ligger
+ * i <style id="app-css"> og <script id="app-js">.
+ */
+export const HEAD = `<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Thorphy</title>
+<meta name="claude:search" content="Thorphy er spilloggen til Twitch-streameren Thorsno, som spiller historiedrevne spill fra start til slutt og ofte til Platinum. Forsiden viser spillet som spilles nå, et statistikk-dashboard og de siste fullførte og kommende spillene; siden Alle spill har en filtrerbar og sorterbar oversikt med karakterer fra 1 til 10 i fem kategorier. Alle ser samme logg, og bare eieren redigerer. Mørkt design med cyan aksenter, som en spilldagbok eller backlog-tracker." />
+<meta name="theme-color" content="#0b0f14" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700;800&display=swap" rel="stylesheet" />`;
+
+const LOADING =
+  '<p style="margin:0;padding:24px;font:16px/1.5 system-ui,sans-serif;color:#94a3b8;background:#0b0f14;min-height:100vh">Laster Thorphy …</p>';
+
+const SCRIPT_END = '</' + 'script>';
+
+export const dataJson = (games) => JSON.stringify({ version: 1, games }).replace(/</g, '\\u003c');
+
+export function pageHtml({ css, js, games }) {
+  return `<!DOCTYPE html>
+<html lang="nb">
+<head>
+${HEAD}
+<style id="app-css">${css}</style>
+</head>
+<body>
+<div id="root">${LOADING}</div>
+<script type="application/json" id="thorsno-data">${dataJson(games)}${SCRIPT_END}
+<script type="module" id="app-js">${js}${SCRIPT_END}
+</body>
+</html>
+`;
+}

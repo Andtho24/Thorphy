@@ -1,0 +1,222 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Siden er alltid mørk, uansett systemtema */
+:root,
+:root[data-theme='light'],
+:root[data-theme='dark'] {
+  color-scheme: dark;
+}
+* {
+  min-width: 0;
+}
+html {
+  scroll-padding-top: 80px;
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  background: #0b0f14;
+  color: #e6edf3;
+  font: 16px/1.55 Inter, ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  .wrap {
+    @apply mx-auto w-full max-w-[1240px] px-4 sm:px-6 lg:px-8;
+  }
+  .btn {
+    @apply inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply btn bg-cyan-400 text-ink-950 hover:bg-cyan-300;
+  }
+  .btn-ghost {
+    @apply btn bg-white/[0.06] text-slate-100 ring-1 ring-inset ring-white/10 hover:bg-white/10;
+  }
+  .field {
+    @apply block h-11 w-full rounded-xl bg-ink-950/70 px-3.5 text-[16px] text-white ring-1 ring-inset ring-white/10 transition placeholder:text-slate-500 hover:ring-white/20 focus:outline-none focus:ring-2 focus:ring-cyan-400/70;
+  }
+  .label {
+    @apply mb-1.5 block text-sm font-medium text-slate-300;
+  }
+}
+
+/* Slider med cyan fylt spor. --p settes fra React (0–100 %) */
+.range {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 100%;
+  height: 32px;
+  background: transparent;
+  cursor: pointer;
+  --p: 50%;
+}
+.range::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #22d3ee var(--p), #273142 var(--p));
+}
+.range::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: #273142;
+}
+.range::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: #22d3ee;
+}
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 20px;
+  height: 20px;
+  margin-top: -7px;
+  border-radius: 50%;
+  background: #ecfeff;
+  border: 3px solid #22d3ee;
+  box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.15);
+}
+.range::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ecfeff;
+  border: 3px solid #22d3ee;
+}
+.range:focus-visible {
+  outline: none;
+}
+.range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 6px rgba(34, 211, 238, 0.4);
+}
+.range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 6px rgba(34, 211, 238, 0.4);
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Stor slider til fullført-visningen på stream */
+.range-lg {
+  height: 48px;
+}
+.range-lg::-webkit-slider-runnable-track {
+  height: 10px;
+}
+.range-lg::-webkit-slider-thumb {
+  width: 34px;
+  height: 34px;
+  margin-top: -12px;
+  border-width: 4px;
+}
+.range-lg::-moz-range-track,
+.range-lg::-moz-range-progress {
+  height: 10px;
+}
+.range-lg::-moz-range-thumb {
+  width: 26px;
+  height: 26px;
+  border-width: 4px;
+}
+
+/* Konfetti når totalscoren avsløres */
+@keyframes burst {
+  from {
+    transform: translate(-50%, -50%) rotate(0deg);
+    opacity: 1;
+  }
+  to {
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--r));
+    opacity: 0;
+  }
+}
+.confetti {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 8px;
+  height: 14px;
+  border-radius: 2px;
+  animation: burst 1.6s cubic-bezier(0.15, 0.7, 0.3, 1) forwards;
+  pointer-events: none;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes glowPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 0.7), 0 0 24px rgba(34, 211, 238, 0.35);
+  }
+  50% {
+    box-shadow: 0 0 0 1px rgba(34, 211, 238, 1), 0 0 44px rgba(34, 211, 238, 0.6);
+  }
+}
+.glow-pulse {
+  animation: glowPulse 1.6s ease-in-out infinite;
+}
+
+/* Klatringen på topplista */
+@keyframes dropIn {
+  from {
+    opacity: 0;
+    transform: translateY(46px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.drop-in {
+  animation: dropIn 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both, glowPulse 1.6s ease-in-out infinite;
+}
+.lifted {
+  transform: scale(1.035);
+  box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.95), 0 22px 50px -12px rgba(0, 0, 0, 0.85), 0 0 40px rgba(34, 211, 238, 0.45);
+  transition: transform 0.25s ease-out;
+}
+@keyframes land {
+  0% {
+    transform: scale(1.035);
+  }
+  45% {
+    transform: scale(0.985);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.land {
+  animation: land 0.45s cubic-bezier(0.3, 0.7, 0.3, 1) both, glowPulse 1.6s ease-in-out 0.45s infinite;
+}
