@@ -91,6 +91,46 @@ export function clearLocalGames() {
   }
 }
 
+/* ---------- Spillpool til Høyere eller lavere ---------- */
+const POOL_KEY = 'thorsno.spillogg.pool.v1';
+
+/** Et ekstra spill i poolen: { id, title, year, cover } */
+export function normalizePoolItem(p) {
+  if (!p || typeof p !== 'object') return null;
+  const title = String(p.title ?? p.t ?? '').trim();
+  const year = clamp(p.year ?? p.y, 1950, 2100);
+  if (!title || year == null) return null;
+  // Supabase-tabellen bruker uuid som id, så andre id-er byttes ut. Ingenting annet peker på dem.
+  const id = UUID_RE.test(String(p.id || '')) ? String(p.id) : uid();
+  return { id, title, year: Math.round(year), cover: typeof p.cover === 'string' ? p.cover.trim() : '' };
+}
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const normalizePool = (list) => (Array.isArray(list) ? list.map(normalizePoolItem).filter(Boolean) : []);
+
+export function loadPool() {
+  try {
+    const raw = localStorage.getItem(POOL_KEY);
+    return raw ? normalizePool(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+export function savePool(pool) {
+  try {
+    localStorage.setItem(POOL_KEY, JSON.stringify(pool));
+    return true;
+  } catch {
+    return false;
+  }
+}
+export function clearLocalPool() {
+  try {
+    localStorage.removeItem(POOL_KEY);
+  } catch {
+    /* ikke kritisk */
+  }
+}
+
 export function loadUi() {
   try {
     return JSON.parse(localStorage.getItem(UI_KEY) || 'null');
@@ -253,16 +293,20 @@ async function coverToDataUrl(cover) {
   return cover;
 }
 
-/** JSON-backup med opplastede cover lagt inn som data-URL-er, så den kan flyttes. */
-export async function exportBackup(games) {
-  const out = [];
-  for (const g of games) out.push({ ...g, cover: await coverToDataUrl(g.cover) });
-  return JSON.stringify({ app: 'thorsno-spillogg', version: 1, games: out }, null, 2);
+/** JSON-backup (samme format som games.json) med opplastede bilder lagt inn som data-URL-er. */
+export async function exportBackup(games, pool = []) {
+  const outGames = [];
+  for (const g of games) outGames.push({ ...g, cover: await coverToDataUrl(g.cover) });
+  const outPool = [];
+  for (const p of pool) outPool.push({ ...p, cover: await coverToDataUrl(p.cover) });
+  return JSON.stringify({ app: 'thorsno-spillogg', version: 2, games: outGames, pool: outPool }, null, 2);
 }
 
+const isInlineImage = (s) => /^data:image\/(png|jpe?g|webp|gif)/.test(s || '');
+
 /**
- * Leser en backup. `storeImage(dataUrl, id)` lagrer et innebygd bilde og
- * returnerer ny cover-verdi (IndexedDB lokalt, assets i Claude).
+ * Leser en backup. `storeImage(dataUrl, id, folder)` lagrer et innebygd bilde og
+ * returnerer ny cover-verdi (IndexedDB lokalt, assets i Claude, Storage i Supabase).
  */
 export async function importBackup(text, storeImage) {
   let data;
@@ -280,9 +324,9 @@ export async function importBackup(text, storeImage) {
     if (!g) continue;
     if (seen.has(g.id)) g.id = uid();
     seen.add(g.id);
-    if (/^data:image\/(png|jpe?g|webp|gif)/.test(g.cover)) {
+    if (isInlineImage(g.cover)) {
       try {
-        g.cover = await storeImage(g.cover, g.id);
+        g.cover = await storeImage(g.cover, g.id, 'games');
       } catch {
         g.cover = '';
       }
@@ -292,5 +336,16 @@ export async function importBackup(text, storeImage) {
     games.push(g);
   }
   if (!games.length) throw new Error('Fant ingen gyldige spill i backupen.');
-  return games;
+  const pool = [];
+  for (const p of normalizePool(Array.isArray(data) ? [] : data?.pool)) {
+    if (isInlineImage(p.cover)) {
+      try {
+        p.cover = await storeImage(p.cover, p.id, 'pool');
+      } catch {
+        p.cover = '';
+      }
+    } else if (p.cover.startsWith('idb:')) p.cover = '';
+    pool.push(p);
+  }
+  return { games, pool, hasPool: !Array.isArray(data) && Array.isArray(data?.pool) };
 }

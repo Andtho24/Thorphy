@@ -17,7 +17,20 @@ npm run build    # bygger alt til én selvstendig fil: dist/index.html (via scri
 1. Lag et nytt repo på GitHub (for eksempel `thorphy`) og last opp hele denne mappen. Ta ikke med `node_modules`.
 2. **GitHub Pages:** I repoet går du til *Settings → Pages* og velger *GitHub Actions* som kilde. Workflowen i `.github/workflows/deploy.yml` bygger og publiserer siden hver gang du endrer noe på `main`. Adressen blir `https://<brukernavn>.github.io/thorphy/`.
    **Eller Vercel:** *Add New → Project*, velg repoet og trykk *Deploy*. Vercel finner selv `npm run build` og `dist`.
-3. Åpne siden én gang med `#admin` på slutten (`…/thorphy/#admin`). Da slås admin-modus på i den nettleseren, og du ser knappene for å legge til og redigere. Seerne ser ingen redigeringsknapper.
+3. Åpne siden én gang med `#admin` på slutten (`…/thorphy/#admin`). Uten Supabase slås admin-modus på i den nettleseren. Med Supabase (se under) åpnes innloggingen. Seerne ser ingen redigeringsknapper.
+
+## Supabase: innlogging og felles database
+
+Med Supabase lagres spillene, spillpoolen og bildene i en database. Du logger inn som admin rett på siden, og alle seere ser endringene med en gang. Det trengs ingen ny `games.json`.
+
+1. Lag et gratis prosjekt på supabase.com.
+2. Åpne *SQL Editor*, lim inn hele `supabase/oppsett.sql` og trykk *Run*. Skriptet lager tabellene `games`, `higher_lower_games` og `admins`, sikkerhetsreglene (RLS) og bildebøtta `covers`. Det kan kjøres på nytt uten at noe går tapt.
+3. Gå til *Authentication → Users → Add user*. Lag en bruker med e-posten og passordet ditt, og huk av for *Auto Confirm User*. Slå gjerne av *Allow new users to sign up* under *Authentication → Sign In / Providers*.
+4. Kjør den siste linjen i `oppsett.sql` med din e-post: `insert into public.admins (user_id) select id from auth.users where email = 'din@epost.no';`. Bare brukere i `admins` kan endre noe.
+5. Under *Project Settings → API* finner du *Project URL* og *anon public key*. Lim dem inn i `public/supabase-config.json`, eller sett `VITE_SUPABASE_URL` og `VITE_SUPABASE_ANON_KEY` som miljøvariabler hos Vercel. Anon-nøkkelen er laget for å ligge åpent. Det er sikkerhetsreglene som stopper seerne.
+6. Åpne siden med `#admin`, logg inn, og importer en sikkerhetskopi fra Claude-siden («Sikkerhetskopi» i bunnteksten). Spillene, spillpoolen og bildene lastes da opp til Supabase.
+
+Når Supabase er satt opp, vinner det over `games.json`. Supabase fungerer bare på egen hosting. Claude-versjonen kan ikke koble til andre nettsteder, så der lagres alt i selve siden som før.
 
 ### Legge til spill og bilder
 
@@ -49,10 +62,14 @@ Siden har fire visninger i toppmenyen: `#forside`, `#alle-spill`, `#topplista` o
 
 ## Minispill
 
-- **Dagens spillquiz:** 7 spørsmål som er like for alle hele dagen. Chatten svarer A–D, og du kan trykke A–D på tastaturet.
-- **Høyere eller lavere:** gjett om et spill kom ut tidligere eller senere enn et annet. Rekorden lagres i nettleseren.
+- **Dagens spillquiz:** 7 spørsmål som er like for alle hele dagen, alltid med 1–2 spørsmål om norsk spillhistorie. Chatten svarer A–D, og du kan trykke A–D på tastaturet. Spørsmålene roterer, så det går over en uke før noe kommer igjen.
+- **Høyere eller lavere:** to cover side om side, og du gjetter om spillet til høyre kom ut tidligere eller senere. Spillene hentes fra den innebygde lista, fra spillpoolen og fra loggen din (spill med bilde og utgivelsesår). Rekorden lagres i nettleseren.
+- **Blind rangering:** fem ting fra et tema kommer én og én, og du plasserer hver på 1–5 uten å vite hva som kommer etterpå. Dagens tema er likt for alle.
+- **Del resultat** kopierer en kort tekst du kan lime inn i chatten.
 
-Spørsmål og spill ligger i `src/lib/minigames.js`, og det er lett å legge til flere.
+**Administrer spillpool** (bare for admin) viser hvilke spill som mangler bilde. Der kan du laste opp cover og legge til nye spill med tittel, år og bilde. Med Supabase lagres de i `higher_lower_games` og bøtta `covers`. I Claude-versjonen lagres de i siden.
+
+Spørsmål, temaer og den innebygde spillista ligger i `src/lib/minigames.js` (`QUIZ`, `NORSK`, `BLIND_SETS`, `RELEASES`).
 
 ## Fullført-visning for stream
 
@@ -73,7 +90,9 @@ src/
   components/
     Header.jsx            toppmeny: Forside / Alle spill / Topplista / Minispill
     NowPlaying.jsx        «Spiller nå» og «Neste i køen» på forsiden
-    MiniGames.jsx         siden «Minispill»: quiz og høyere eller lavere
+    MiniGames.jsx         siden «Minispill»: quiz, høyere eller lavere, blind rangering
+    PoolAdmin.jsx         «Administrer spillpool»: bilder og nye spill til høyere eller lavere
+    LoginModal.jsx        admin-innlogging med Supabase
     StatsDashboard.jsx    statistikk som regnes ut fra spillene
     HomePreview.jsx       3 sist fullført + 3 kommende på forsiden
     GameLibrary.jsx       siden «Alle spill»: faner, søk, filtre og sortering
@@ -89,6 +108,8 @@ src/
   lib/
     storage.js            localStorage + IndexedDB, bildebehandling, backup
     backend.js            delt modus: innebygde data, publisering, admin-sjekk
+    supabase.js           Supabase: lesing, lagring, bildeopplasting og admin-sjekk
+    pool.js               samler spillene til høyere eller lavere
     template.js           malen for den publiserte siden
     covers.js             genererte SVG-cover (1024×1024)
     format.js             datoer, timer, totalscore
@@ -98,15 +119,15 @@ src/
 
 ## Lagring
 
-Siden har tre moduser, og velger selv:
+Siden har fire moduser, og velger selv:
 
 **Delt logg (publisert som Claude-artifact).** Spillene ligger som JSON inne i selve siden (`<script id="thorsno-data">`). Når eieren lagrer, bygger siden en ny versjon av seg selv med de nye dataene og publiserer den (`artifact.publish`). Alle som åpner lenken ser derfor den samme loggen, også uten innlogging. Bare eieren og redaktører ser knappene for å redigere, og innloggingen på Claude fungerer som admin-pålogging. Opplastede cover lagres i artifactens bildelagring og vises fra `/_blob/<id>`. Se `src/lib/backend.js` og `src/lib/template.js`.
+
+**Egen hosting med Supabase.** Er `supabase-config.json` fylt ut (eller miljøvariablene satt), hentes alt fra Supabase. Se avsnittet om Supabase over.
 
 **Egen hosting med `games.json`.** Finnes `games.json` ved siden av siden, er det den alle ser. Bare nettlesere med admin-modus (`#admin`) kan redigere, og endringene ligger lokalt til du laster opp en ny `games.json`.
 
 **Lokal (uten `games.json`).** Spilldata lagres i `localStorage` (nøkkel `thorsno.spillogg.v1`), og opplastede cover i IndexedDB. Alt ligger i nettleseren til den som bruker siden.
-
-Vil du ha ekte innlogging og lagring rett fra siden på egen hosting, er Supabase neste steg. Da byttes `commit` i `src/App.jsx` ut med skriving til en Supabase-tabell.
 
 `npm run build` legger eksempelspillene inn som startdata. Vil du bygge med dine egne spill, eksporterer du en backup fra siden og kjører `SEED_FILE=backup.json npm run build`. Bygger du for den publiserte Claude-siden, må startdataene være dataene som ligger i siden nå, ellers overskrives loggen.
 

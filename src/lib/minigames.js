@@ -1,6 +1,8 @@
 /*
  * Innhold til minispillene. Legg gjerne til flere spørsmål og spill:
- * QUIZ: q = spørsmål, options = fire svar, answer = indeksen til riktig svar (0–3), why = kort forklaring.
+ * QUIZ (generelle) og NORSK (norsk spilltema): q = spørsmål, options = fire svar,
+ *   answer = indeksen til riktig svar (0–3), why = kort forklaring.
+ *   Hver dagsquiz har 7 spørsmål, og alltid 1–2 fra NORSK.
  * RELEASES: t = tittel, y = år spillet først kom ut.
  */
 export const QUIZ = [
@@ -21,8 +23,6 @@ export const QUIZ = [
   { q: 'Hvilket spill ble kåret til årets spill på The Game Awards 2018?', options: ['God of War', 'Red Dead Redemption 2', "Marvel's Spider-Man", 'Celeste'], answer: 0, why: 'God of War slo blant annet Red Dead Redemption 2 i finalen.' },
   { q: 'Hvilket spill ble kåret til årets spill på The Game Awards 2020?', options: ['The Last of Us Part II', 'Hades', 'Ghost of Tsushima', 'Doom Eternal'], answer: 0, why: 'The Last of Us Part II vant både årets spill og flere andre priser.' },
   { q: 'Hva heter jenta Joel skal beskytte i The Last of Us?', options: ['Ellie', 'Abby', 'Dina', 'Riley'], answer: 0, why: 'Ellie er immun, og det er hele grunnen til reisen.' },
-  { q: 'Hvilket av disse spillene er laget av det norske studioet Funcom?', options: ['Conan Exiles', 'Valheim', 'Minecraft', 'Among Us'], answer: 0, why: 'Funcom ble startet i Oslo og står også bak Anarchy Online og The Longest Journey.' },
-  { q: 'Hvilket spill er laget av det norske studioet Krillbite?', options: ['Among the Sleep', 'Inside', 'Little Nightmares', 'Limbo'], answer: 0, why: 'I Among the Sleep spiller du en toåring. Inside og Limbo er danske, Little Nightmares er svensk.' },
   { q: 'Hva heter landet du utforsker i Elden Ring?', options: ['The Lands Between', 'Lordran', 'Yharnam', 'Drangleic'], answer: 0, why: 'Lordran og Drangleic er fra Dark Souls 1 og 2, og Yharnam er byen i Bloodborne.' },
   { q: 'Hva heter den kunstige intelligensen som tester deg i Portal?', options: ['GLaDOS', 'Cortana', 'SHODAN', 'HAL 9000'], answer: 0, why: 'GLaDOS styrer testkamrene hos Aperture Science, og lover deg kake.' },
   { q: 'Hva heter hovedpersonen i Horizon Zero Dawn?', options: ['Aloy', 'Lara', 'Ellie', 'Freya'], answer: 0, why: 'Aloy jakter på maskiner i en verden lenge etter at sivilisasjonen falt.' },
@@ -32,6 +32,43 @@ export const QUIZ = [
   { q: 'Hva heter den lille byen der Alan Wake utspiller seg?', options: ['Bright Falls', 'Twin Peaks', 'Silent Hill', 'Blackwater'], answer: 0, why: 'Bright Falls er en oppdiktet småby i delstaten Washington.' },
   { q: 'Hvilket studio laget Clair Obscur: Expedition 33?', options: ['Sandfall Interactive', 'Quantic Dream', 'Ubisoft Montpellier', "Don't Nod"], answer: 0, why: 'Sandfall Interactive er et fransk studio, og Expedition 33 var deres første spill.' },
   { q: 'Hvilken spillserie åpner med replikken «War. War never changes.»?', options: ['Fallout', 'Metal Gear Solid', 'Call of Duty', 'Gears of War'], answer: 0, why: 'Replikken har åpnet Fallout-spillene helt siden det første i 1997.' },
+  { q: 'Hva heter prinsessen Mario oftest redder?', options: ['Peach', 'Daisy', 'Zelda', 'Rosalina'], answer: 0, why: 'Prinsesse Peach styrer Soppriket, og blir ofte kidnappet av Bowser.' },
+  { q: 'Hva heter hovedpersonen i The Legend of Zelda-serien?', options: ['Link', 'Zelda', 'Ganon', 'Navi'], answer: 0, why: 'Mange tror han heter Zelda, men Zelda er prinsessen.' },
+  { q: 'Hvor mange spillere starter en vanlig runde i Fortnite Battle Royale?', options: ['100', '50', '64', '150'], answer: 0, why: 'Hundre spillere hopper ut av battlebussen i en vanlig runde.' },
+  { q: 'Hva heter hovedpersonen i Red Dead Redemption 2?', options: ['Arthur Morgan', 'John Marston', 'Dutch van der Linde', 'Micah Bell'], answer: 0, why: 'Du spiller som Arthur Morgan. John Marston var hovedpersonen i det første spillet.' },
+  { q: 'Hva heter heksejegeren du spiller i The Witcher 3?', options: ['Geralt av Rivia', 'Ciri', 'Yennefer', 'Regis'], answer: 0, why: 'Geralt er heksejegeren, Ciri er hans adoptivdatter.' },
+  { q: 'I hvilket spill foregår mye av handlingen i byen Los Santos?', options: ['Grand Theft Auto V', 'Saints Row', 'Watch Dogs', 'Sleeping Dogs'], answer: 0, why: 'Los Santos er GTA-universets versjon av Los Angeles.' },
+  { q: 'Hvilket spill åpner med replikken «Hey, you. You’re finally awake.»?', options: ['The Elder Scrolls V: Skyrim', 'Fallout 4', 'Dragon Age: Inquisition', 'The Witcher 3'], answer: 0, why: 'Replikken fra vogna på vei mot Helgen er blitt et kjent meme.' },
+  { q: 'Hvilket studio laget Elden Ring?', options: ['FromSoftware', 'Team Ninja', 'Capcom', 'Bandai Namco Studios'], answer: 0, why: 'FromSoftware står også bak Dark Souls, Bloodborne og Sekiro.' },
+  { q: 'Hvilken av disse konsollene har solgt flest eksemplarer?', options: ['PlayStation 2', 'Wii', 'Xbox 360', 'GameCube'], answer: 0, why: 'PlayStation 2 har solgt over 150 millioner, langt flere enn de tre andre.' },
+  { q: 'Hvor mange spøkelser jager deg i det originale Pac-Man?', options: ['Fire', 'Tre', 'Fem', 'Seks'], answer: 0, why: 'Blinky, Pinky, Inky og Clyde.' },
+  { q: "Hvilket studio laget Baldur's Gate 3?", options: ['Larian Studios', 'Obsidian Entertainment', 'BioWare', 'Bethesda'], answer: 0, why: 'Larian holder til i Belgia og laget også Divinity: Original Sin-spillene.' },
+  { q: 'Hvilket studio laget Hollow Knight?', options: ['Team Cherry', 'Moon Studios', 'Motion Twin', 'Supergiant Games'], answer: 0, why: 'Team Cherry er et lite australsk studio.' },
+  { q: 'Hvilket spill er kjent for replikken «Would you kindly?»', options: ['BioShock', 'Half-Life 2', 'Portal', 'Dishonored'], answer: 0, why: 'Frasen har en mørk betydning som avsløres sent i historien.' },
+  { q: 'Hva heter kongeriket du utforsker i Hollow Knight?', options: ['Hallownest', 'Hyrule', 'Lordran', 'Yharnam'], answer: 0, why: 'Hallownest er et forfallent insektrike under landsbyen Dirtmouth.' },
+  { q: 'Hvilken farge har rustningen til Master Chief i Halo?', options: ['Grønn', 'Blå', 'Rød', 'Svart'], answer: 0, why: 'Den olivengrønne MJOLNIR-rustningen er blitt et ikon.' },
+  { q: 'Hvilket Zelda-spill fra 2017 lot deg utforske et åpent Hyrule fritt?', options: ['Breath of the Wild', 'Ocarina of Time', "Link's Awakening", 'Skyward Sword'], answer: 0, why: 'Breath of the Wild kom samtidig med Nintendo Switch i mars 2017.' },
+];
+
+/* Norsk spilltema: studioer, spill og spillhistorie fra Norge. */
+export const NORSK = [
+  { q: 'Hvilket av disse spillene er laget av det norske studioet Funcom?', options: ['Conan Exiles', 'Valheim', 'Minecraft', 'Among Us'], answer: 0, why: 'Funcom ble startet i Oslo i 1993. Valheim og Minecraft er svenske.' },
+  { q: 'Hvilket spill er laget av det norske studioet Krillbite?', options: ['Among the Sleep', 'Inside', 'Little Nightmares', 'Limbo'], answer: 0, why: 'I Among the Sleep spiller du en toåring. Inside og Limbo er danske, Little Nightmares er svensk.' },
+  { q: 'Hvem skapte eventyrspillet Den lengste reisen (The Longest Journey)?', options: ['Ragnar Tørnquist', 'Hideo Kojima', 'Tim Schafer', 'Ron Gilbert'], answer: 0, why: 'Tørnquist laget spillet hos Funcom, og startet senere Red Thread Games.' },
+  { q: 'Hva heter hovedpersonen i Den lengste reisen?', options: ['April Ryan', 'Zoë Castillo', 'Kate Walker', 'Lara Croft'], answer: 0, why: 'April Ryan reiser mellom den teknologiske Stark og den magiske Arcadia.' },
+  { q: 'Hvilket norsk studio laget både Dreamfall Chapters og Draugen?', options: ['Red Thread Games', 'Funcom', 'Rain Games', 'Krillbite'], answer: 0, why: 'Red Thread Games ble startet av Ragnar Tørnquist i Oslo.' },
+  { q: 'Hvor og når foregår spillet Draugen?', options: ['I en norsk fjordbygd på 1920-tallet', 'I Bergen i vikingtiden', 'I Oslo på 1980-tallet', 'I Lofoten i år 2050'], answer: 0, why: 'Året er 1923, og bygda Graavik på Vestlandet er helt folketom.' },
+  { q: 'Hva er en draug i norsk folketro?', options: ['Gjenferdet etter en druknet sjømann', 'Et troll som bor under broer', 'En huldra i skogen', 'En nisse på låven'], answer: 0, why: 'Draugen seiler i en halv båt og varsler ulykke på havet.' },
+  { q: 'Hvilket norsk spill handler om ugle-gutten Otus?', options: ['Owlboy', 'Ori and the Blind Forest', 'Hollow Knight', 'Celeste'], answer: 0, why: 'Owlboy fra D-Pad Studio kom i 2016 etter nesten ti år i utvikling.' },
+  { q: 'Hvilket norsk studio laget Teslagrad?', options: ['Rain Games', 'Red Thread Games', 'Playdead', 'Krillbite'], answer: 0, why: 'Rain Games holder til i Bergen. Playdead, som laget Limbo, er dansk.' },
+  { q: 'Hvilken kraft bruker du til å løse gåtene i Teslagrad?', options: ['Magnetisme', 'Tyngdekraft', 'Tidsreiser', 'Teleportering'], answer: 0, why: 'Du bytter mellom positiv og negativ ladning for å trekke og skyve deg rundt.' },
+  { q: 'Hvilket norsk studio laget Snusmumrikken-spillet Snufkin: Melody of Moominvalley?', options: ['Hyper Games', 'D-Pad Studio', 'Funcom', 'Rain Games'], answer: 0, why: 'Hyper Games holder til i Oslo. Spillet kom i 2024, og du løser gåter med munnspillet til Snusmumrikken.' },
+  { q: 'I hvilken by holdes datatreffet The Gathering?', options: ['Hamar', 'Trondheim', 'Bergen', 'Tromsø'], answer: 0, why: 'The Gathering holdes i Vikingskipet på Hamar hver påske.' },
+  { q: 'Hvilket nettrollespill lanserte Funcom i 2001?', options: ['Anarchy Online', 'EverQuest', 'Ultima Online', 'RuneScape'], answer: 0, why: 'Anarchy Online var et av de første store nettrollespillene med sci-fi-tema.' },
+  { q: 'Hvilket av disse studioene er IKKE norsk?', options: ['IO Interactive', 'Funcom', 'Krillbite', 'Rain Games'], answer: 0, why: 'IO Interactive, som lager Hitman, holder til i København.' },
+  { q: 'Hva heter racerbilen i Flåklypa Grand Prix?', options: ['Il Tempo Gigante', 'Lynet', 'Thunderbolt', 'Felgen Turbo'], answer: 0, why: 'Reodor Felgen bygde bilen i filmen fra 1975.' },
+  { q: 'Hvilket studio står bak både Among the Sleep og Mosaic?', options: ['Krillbite', 'Red Thread Games', 'D-Pad Studio', 'Hyper Games'], answer: 0, why: 'Mosaic fra 2019 handler om en ensom pendler i en grå storby.' },
+  { q: 'Hvilket studio laget Dune: Awakening fra 2025?', options: ['Funcom', 'Bungie', 'Bethesda', 'Paradox Interactive'], answer: 0, why: 'Funcom startet i Oslo og har laget spill siden 1993.' },
 ];
 
 export const RELEASES = [
@@ -93,4 +130,16 @@ export const RELEASES = [
   { t: 'Astro Bot', y: 2024 },
   { t: 'Clair Obscur: Expedition 33', y: 2025 },
   { t: 'Ghost of Yōtei', y: 2025 },
+];
+
+/* Blind rangering: fem ting avsløres én og én, og må plasseres 1–5 uten å vite hva som kommer. */
+export const BLIND_SETS = [
+  { id: 'julemat', title: 'Julemat', items: ['Ribbe', 'Pinnekjøtt', 'Lutefisk', 'Medisterkaker', 'Riskrem', 'Pepperkaker', 'Kalkun', 'Juleskinke', 'Rakfisk', 'Krumkaker'] },
+  { id: 'palegg', title: 'Pålegg', items: ['Brunost', 'Makrell i tomat', 'Leverpostei', 'Kaviar på tube', 'Jordbærsyltetøy', 'Prim', 'Servelat', 'Nugatti', 'Hvitost', 'Banan'] },
+  { id: 'konsoller', title: 'Spillkonsoller', items: ['PlayStation 2', 'Nintendo 64', 'Game Boy', 'Xbox 360', 'Nintendo Switch', 'PlayStation 5', 'Sega Mega Drive', 'Wii', 'GameCube', 'PlayStation Portable'] },
+  { id: 'sjangre', title: 'Spillsjangre', items: ['Soulslike', 'Skrekk', 'JRPG', 'Plattform', 'Racing', 'Strategi', 'Metroidvania', 'Fotball', 'Puzzle', 'Battle royale'] },
+  { id: 'aktiviteter', title: 'Ting du gjør i spill', items: ['Fiske', 'Plukke blomster', 'Kjøre rundt uten mål', 'Lese alle bøkene', 'Lage mat', 'Kle på figuren', 'Ri på hest', 'Samle ting til crafting', 'Ta bilder i fotomodus', 'Grinde nivåer'] },
+  { id: 'snacks', title: 'Gamingsnacks', items: ['Smash', 'Potetgull', 'Popcorn', 'Twist', 'Non Stop', 'Kvikk Lunsj', 'Cola', 'Energidrikk', 'Nøtter', 'Seigmenn'] },
+  { id: 'klassikere', title: 'Spillklassikere', fromReleases: true },
+  { id: 'logg', title: 'Spill fra Thorsnos logg', fromLog: true },
 ];

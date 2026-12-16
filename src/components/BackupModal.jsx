@@ -8,7 +8,7 @@ function size(str) {
   return bytes > 1024 * 1024 ? `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB` : `${Math.ceil(bytes / 1024)} kB`;
 }
 
-export default function BackupModal({ games, shared, storeImage, onClose, onImport }) {
+export default function BackupModal({ games, pool = [], shared, storeImage, onClose, onImport }) {
   const [json, setJson] = useState(null);
   const [copied, setCopied] = useState(false);
   const [text, setText] = useState('');
@@ -18,11 +18,11 @@ export default function BackupModal({ games, shared, storeImage, onClose, onImpo
 
   useEffect(() => {
     let alive = true;
-    exportBackup(games).then((s) => alive && setJson(s));
+    exportBackup(games, pool).then((s) => alive && setJson(s));
     return () => {
       alive = false;
     };
-  }, [games]);
+  }, [games, pool]);
 
   async function copy() {
     setError('');
@@ -74,7 +74,7 @@ export default function BackupModal({ games, shared, storeImage, onClose, onImpo
         <section>
           <h3 className="font-semibold text-white">Eksporter</h3>
           <p className="mt-0.5 text-sm text-slate-400">
-            {games.length} spill med opplastede cover{json ? ` · ${size(json)}` : ''}
+            {games.length} spill og {pool.length} i spillpoolen, med bilder{json ? ` · ${size(json)}` : ''}
           </p>
           <label htmlFor="backup-out" className="sr-only">
             Backup som JSON

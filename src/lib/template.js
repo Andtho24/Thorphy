@@ -1,13 +1,13 @@
 /*
  * Malen for den publiserte siden. Brukes både av byggeskriptet
  * (scripts/assemble.mjs) og av siden selv når den lagrer en ny versjon:
- * spillene ligger som JSON i <script id="thorsno-data">, og koden ligger
+ * spillene og spillpoolen ligger som JSON i <script id="thorsno-data">, og koden ligger
  * i <style id="app-css"> og <script id="app-js">.
  */
 export const HEAD = `<meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Thorphy</title>
-<meta name="claude:search" content="Thorphy er spilloggen til Twitch-streameren Thorsno, som spiller historiedrevne spill fra start til slutt og ofte til Platinum. Forsiden viser spillet som spilles nå, et statistikk-dashboard og de siste fullførte og kommende spillene; siden Alle spill har en filtrerbar og sorterbar oversikt med karakterer fra 1 til 10 i fem kategorier. Alle ser samme logg, og bare eieren redigerer. Mørkt design med cyan aksenter, som en spilldagbok eller backlog-tracker." />
+<meta name="claude:search" content="Thorphy er spilloggen til Twitch-streameren Thorsno, som spiller historiedrevne spill fra start til slutt og ofte til Platinum. Forsiden viser spillet som spilles nå, et statistikk-dashboard og de siste fullførte og kommende spillene; siden Alle spill har en filtrerbar og sorterbar oversikt med karakterer fra 1 til 10 i fem kategorier, og Topplista rangerer spillene etter totalscore. Minispill-siden har en daglig spillquiz med norsk spillhistorie, Høyere eller lavere med cover side om side og Blind rangering. Alle ser samme logg, og bare eieren redigerer. Mørkt design med cyan aksenter, som en spilldagbok eller backlog-tracker." />
 <meta name="theme-color" content="#0b0f14" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,9 +18,9 @@ const LOADING =
 
 const SCRIPT_END = '</' + 'script>';
 
-export const dataJson = (games) => JSON.stringify({ version: 1, games }).replace(/</g, '\\u003c');
+export const dataJson = (games, pool = []) => JSON.stringify({ version: 2, games, pool }).replace(/</g, '\\u003c');
 
-export function pageHtml({ css, js, games }) {
+export function pageHtml({ css, js, games, pool = [] }) {
   return `<!DOCTYPE html>
 <html lang="nb">
 <head>
@@ -29,7 +29,7 @@ ${HEAD}
 </head>
 <body>
 <div id="root">${LOADING}</div>
-<script type="application/json" id="thorsno-data">${dataJson(games)}${SCRIPT_END}
+<script type="application/json" id="thorsno-data">${dataJson(games, pool)}${SCRIPT_END}
 <script type="module" id="app-js">${js}${SCRIPT_END}
 </body>
 </html>

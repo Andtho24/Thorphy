@@ -1,5 +1,5 @@
 import { pageHtml } from './template';
-import { normalizeGame } from './storage';
+import { normalizeGame, normalizePool } from './storage';
 
 /*
  * To driftsmoduser:
@@ -13,23 +13,25 @@ import { normalizeGame } from './storage';
 export const isPublishedPage = () =>
   Boolean(document.getElementById('app-js') && document.getElementById('thorsno-data'));
 
-export function readEmbeddedGames() {
+/** Leser { games, pool } som ligger innebygd i den publiserte siden. */
+export function readEmbedded() {
   try {
     const el = document.getElementById('thorsno-data');
     if (!el) return null;
     const data = JSON.parse(el.textContent);
-    return Array.isArray(data?.games) ? data.games.map(normalizeGame).filter(Boolean) : null;
+    if (!Array.isArray(data?.games)) return null;
+    return { games: data.games.map(normalizeGame).filter(Boolean), pool: normalizePool(data.pool) };
   } catch {
     return null;
   }
 }
 
 /** Bygger hele sidens HTML på nytt med nye spilldata, fra sidens egen kode. */
-export function buildPage(games) {
+export function buildPage(games, pool = []) {
   const css = document.getElementById('app-css')?.textContent;
   const js = document.getElementById('app-js')?.textContent;
   if (!css || !js) return null;
-  return pageHtml({ css, js, games });
+  return pageHtml({ css, js, games, pool });
 }
 
 export function waitForClaude(timeout = 3000) {
@@ -123,14 +125,15 @@ export function uploadErrorMessage(e) {
 
 /* ---------- Egen hosting (GitHub Pages / Vercel) ---------- */
 
-/** Henter games.json som ligger ved siden av index.html. null hvis den ikke finnes. */
+/** Henter games.json som ligger ved siden av index.html: { games, pool }, eller null. */
 export async function fetchGamesJson() {
   try {
     const res = await fetch('games.json', { cache: 'no-store' });
     if (!res.ok) return null;
     const data = await res.json();
     const list = Array.isArray(data) ? data : data?.games;
-    return Array.isArray(list) ? list.map(normalizeGame).filter(Boolean) : null;
+    if (!Array.isArray(list)) return null;
+    return { games: list.map(normalizeGame).filter(Boolean), pool: normalizePool(Array.isArray(data) ? [] : data?.pool) };
   } catch {
     return null;
   }
