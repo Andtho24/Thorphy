@@ -19,12 +19,13 @@ const ACTIVE = [
   ['', 'Ingen'],
 ];
 const PLATS = [0, 1, 20];
-const NEW_NOW = 'Platinum-øyeblikket';
+const NEW_NOW = 'Tidslinja og nivåer i Tidsmaskinen';
 const LINKS = [
   ['#forside', 'Forside'],
   ['#alle-spill', 'Alle spill'],
   ['#topplista', 'Topplista'],
   ['#trofehylla', 'Troféhylla'],
+  ['#minispill', 'Minispill'],
 ];
 
 const KEY = 'thorphy.testlab';

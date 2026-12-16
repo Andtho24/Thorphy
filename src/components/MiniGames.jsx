@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Gauge,
+  CalendarRange,
   ArrowRight,
   History,
   Brain,
@@ -26,6 +28,8 @@ import { BLIND_SETS, NORSK, QUIZ, RELEASES } from '../lib/minigames';
 import { buildHLPool, poolKey, titleKey } from '../lib/pool';
 import { hashStr } from '../lib/covers';
 import { CoverGuess, EmojiRiddle } from './GuessGames';
+import TimelineGame from './TimelineGame';
+import { drawFor, levelFor, pickCover } from '../lib/timeDraw';
 import {
   LETTERS,
   pad,
@@ -43,6 +47,8 @@ import {
   ShareButton,
   Confetti,
   Panel,
+  Toast,
+  milestoneText,
 } from './miniShared';
 
 /* ---------- 1. Dagens spillquiz ---------- */
@@ -274,17 +280,10 @@ function Quiz() {
 /* ---------- 2. Tidsmaskinen (kom spillet ut før eller etter?) ---------- */
 const BEST_KEY = 'thorphy.hoyereLavere.rekord';
 
-function draw(list, excludeYear, recent) {
-  const pool = list.filter((r) => r.year !== excludeYear && !recent.includes(r.id));
-  const usable = pool.length ? pool : list.filter((r) => r.year !== excludeYear);
-  const withCover = usable.filter((r) => r.cover);
-  const from = withCover.length >= 2 && Math.random() < 0.75 ? withCover : usable;
-  return from[Math.floor(Math.random() * from.length)];
-}
 function freshRound(list) {
-  const a = draw(list, null, []);
-  const b = draw(list, a.year, [a.id]);
-  return { a, b, n: 0, streak: 0, phase: 'ask', recent: [a.id, b.id] };
+  const a = pickCover(list);
+  const b = drawFor(list, a, [a.id], 0);
+  return { a, b, n: 0, streak: 0, phase: 'ask', recent: [a.id, b.id], recordShown: false };
 }
 
 /** Årstallet teller opp når det avsløres. Et år som allerede er kjent, står fast. */
@@ -352,23 +351,45 @@ const TIME_BTN =
 function HigherLower({ entries }) {
   const [s, setS] = useState(() => freshRound(entries));
   const [best, setBest] = useState(() => readNum(BEST_KEY));
+  const [toast, setToast] = useState(null);
+  const [party, setParty] = useState(0);
+  const startBest = useRef(best);
+  const level = levelFor(s.streak);
+
+  const restart = () => {
+    startBest.current = best;
+    setToast(null);
+    setS(freshRound(entries));
+  };
 
   const guess = (later) => {
     if (s.phase !== 'ask') return;
     const ok = later ? s.b.year > s.a.year : s.b.year < s.a.year;
     const streak = ok ? s.streak + 1 : s.streak;
-    if (ok && streak > best) {
-      setBest(streak);
-      writeNum(BEST_KEY, streak);
-    }
-    setS({ ...s, phase: ok ? 'right' : 'wrong', streak });
+    let recordShown = s.recordShown;
+    if (ok) {
+      if (streak > best) {
+        setBest(streak);
+        writeNum(BEST_KEY, streak);
+      }
+      // Lys er en belønning: milepæler, nytt nivå og ny rekord feires.
+      const ms = milestoneText(streak);
+      const up = levelFor(streak).name !== levelFor(streak - 1).name ? `Nivå: ${levelFor(streak).name}` : null;
+      const record = !recordShown && startBest.current > 0 && streak > startBest.current;
+      if (record) recordShown = true;
+      if (ms || up || record) {
+        setToast({ id: Date.now(), text: record ? 'Ny rekord!' : ms || up, sub: record ? ms || up : ms ? up : null });
+        if (record || streak >= 10) setParty(Date.now());
+      } else setToast(null);
+    } else setToast(null);
+    setS({ ...s, phase: ok ? 'right' : 'wrong', streak, recordShown });
   };
   const advance = () =>
     setS((p) => {
       const a = p.b;
       const recent = p.recent.slice(-16);
-      const b = draw(entries, a.year, recent);
-      return { a, b, n: p.n + 1, streak: p.streak, phase: 'ask', recent: [...recent, b.id] };
+      const b = drawFor(entries, a, recent, p.streak);
+      return { ...p, a, b, n: p.n + 1, phase: 'ask', recent: [...recent, b.id] };
     });
 
   useEffect(() => {
@@ -389,29 +410,43 @@ function HigherLower({ entries }) {
         guess(true);
       } else if (e.key === 'Enter' && s.phase === 'wrong' && e.target.tagName !== 'BUTTON') {
         e.preventDefault();
-        setS(freshRound(entries));
+        restart();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const shareText = `Thorphy · Tidsmaskinen\nRekke på ${s.streak}${s.streak >= 5 ? ' 🔥' : ''} (rekord ${Math.max(best, s.streak)})`;
+  const shareText = `Thorphy · Tidsmaskinen\nRekke på ${s.streak}${s.streak >= 5 ? ' 🔥' : ''} (rekord ${Math.max(best, s.streak)}, nivå ${level.name})`;
+  // Lys er en belønning: gløden vokser med rekka og er full ved 15.
+  const glow = Math.min(1, s.streak / 15);
 
   return (
     <Panel>
+      {party > 0 && <Confetti key={party} />}
       <div className="flex flex-wrap justify-end gap-2">
+        <Chip icon={Gauge} label="Nivå" value={level.name} />
         <Chip icon={Flame} label="Rekke" value={s.streak} accent />
         <Chip icon={Trophy} label="Rekord" value={best} />
       </div>
 
-      <div className="mx-auto mt-4 grid max-w-[640px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 sm:gap-x-6">
+      <div
+        className="relative isolate mx-auto mt-4 grid max-w-[640px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 sm:gap-x-6"
+        style={{ '--sg': glow }}
+      >
+        <span className="vs-aura" aria-hidden="true" />
         <VsCover key={`ca-${s.a.id}-${s.n}`} entry={s.a} fresh={s.n > 0} side="a" />
-        <span
-          className="grid h-12 w-12 place-items-center rounded-full bg-ink-950 font-display text-base font-extrabold text-cyan-300 shadow-[0_0_30px_rgba(34,211,238,.45)] ring-2 ring-cyan-400 sm:h-16 sm:w-16 sm:text-xl"
-          aria-hidden="true"
-        >
-          VS
+        <span className="relative grid place-items-center">
+          <Toast toast={toast} />
+          <span
+            key={toast?.id ?? 'vs'}
+            className={`vs-ring grid h-12 w-12 place-items-center rounded-full bg-ink-950 font-display text-base font-extrabold text-cyan-300 ring-2 ring-cyan-400 sm:h-16 sm:w-16 sm:text-xl ${
+              toast ? 'vs-burst' : ''
+            }`}
+            aria-hidden="true"
+          >
+            VS
+          </span>
         </span>
         <VsCover key={`cb-${s.b.id}-${s.n}`} entry={s.b} tone={s.phase === 'ask' ? null : s.phase} fresh side="b" />
         <VsInfo key={`ia-${s.a.id}-${s.n}`} entry={s.a} show known fresh={s.n > 0} side="a" />
@@ -439,7 +474,7 @@ function HigherLower({ entries }) {
             </p>
             <div className="flex flex-wrap justify-center gap-3">
               <ShareButton text={shareText} />
-              <button type="button" onClick={() => setS(freshRound(entries))} className="btn-ghost h-12 px-5">
+              <button type="button" onClick={restart} className="btn-ghost h-12 px-5">
                 <RotateCcw size={18} /> Spill igjen
               </button>
             </div>
@@ -621,9 +656,10 @@ function BlindRank({ games, entries }) {
 /* ---------- Siden ---------- */
 const GAMES = [
   { id: 'quiz', label: 'Dagens spillquiz', sub: '7 spørsmål, alltid med norsk spillhistorie', icon: Brain, badge: 'Daglig' },
-  { id: 'cover', label: 'Gjett coveret', sub: 'Coveret zoomer ut steg for steg', icon: ZoomOut, badge: 'Nytt' },
-  { id: 'emoji', label: 'Emoji-gåten', sub: 'Hvilket spill skjuler seg i emojiene?', icon: Smile, badge: 'Nytt' },
+  { id: 'cover', label: 'Gjett coveret', sub: 'Coveret zoomer ut steg for steg', icon: ZoomOut },
+  { id: 'emoji', label: 'Emoji-gåten', sub: 'Hvilket spill skjuler seg i emojiene?', icon: Smile },
   { id: 'hl', label: 'Tidsmaskinen', sub: 'Kom spillet ut før eller etter?', icon: History },
+  { id: 'timeline', label: 'Tidslinja', sub: 'Plasser spillet på riktig sted i tiden', icon: CalendarRange, badge: 'Nytt' },
   { id: 'blind', label: 'Blind rangering', sub: 'Rangér fem ting uten å se resten', icon: ListOrdered, badge: 'Daglig' },
 ];
 const PREF_KEY = 'thorphy.minispill';
@@ -678,8 +714,8 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
               )}
             </div>
 
-            <div role="tablist" aria-label="Velg minispill" className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-              {GAMES.map(({ id, label, sub, icon: Icon, badge }, k) => {
+            <div role="tablist" aria-label="Velg minispill" className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {GAMES.map(({ id, label, sub, icon: Icon, badge }) => {
                 const on = active === id;
                 return (
                   <button
@@ -689,8 +725,6 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
                     aria-selected={on}
                     onClick={() => choose(id)}
                     className={`group relative flex flex-col items-start gap-2.5 rounded-2xl p-3.5 text-left ring-1 ring-inset transition sm:p-4 ${
-                      k === GAMES.length - 1 ? 'col-span-2 sm:col-span-1' : ''
-                    } ${
                       on
                         ? 'bg-cyan-400/10 shadow-[0_18px_50px_-24px_rgba(34,211,238,.6)] ring-cyan-400/60'
                         : 'bg-ink-850/80 ring-white/[0.08] hover:-translate-y-0.5 hover:ring-white/20'
@@ -730,6 +764,7 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
           {active === 'cover' && <CoverGuess games={games} pool={pool} editMode={editMode} onManagePool={onManagePool} />}
           {active === 'emoji' && <EmojiRiddle />}
           {active === 'hl' && <HigherLower key={hlKey} entries={timeEntries} />}
+          {active === 'timeline' && <TimelineGame key={hlKey} entries={timeEntries} />}
           {active === 'blind' && <BlindRank games={games} entries={entries} />}
         </div>
       </div>
