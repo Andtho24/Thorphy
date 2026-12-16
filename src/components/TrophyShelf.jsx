@@ -1,16 +1,37 @@
-import { useMemo } from 'react';
-import { Clock, Percent, Timer, Trophy } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Clock, Percent, Play, Timer, Trophy } from 'lucide-react';
 import Cover, { coverVars, useCoverColor } from './Cover';
-import { PlatinumIcon } from './Platinum';
+import { PLATINUM_URL, PlatinumIcon } from './Platinum';
+import { usePointerLight } from './Holo';
+import TrophyInspect from './TrophyInspect';
 import { fmtHours, fmtInt, fmtMonth, trophyInfo } from '../lib/format';
 
 /*
- * Troféhylla: alle Platinum-troféene på glasshyller, gruppert etter år.
- * Hyllene tegnes som bakgrunn på rutenettet (én hylle per rad), så hver rad får
- * en hel hylle, også når raden ikke er full.
+ * Troféhylla som vitrineskap: ett glasskap per år. Lysstripene tennes rad for
+ * rad når skapet kommer til syne, hvert trofé har en lyskjegle i coverets farge
+ * og et speilbilde i glasshylla, og troféene vipper i 3D mot musa.
+ * Lys er en belønning: skapene lyser sterkere jo flere Platinum du har.
+ * Spill du spiller nå, står som glassilhuetter som fylles med lys nedenfra.
+ * Trykk på et trofé for visningsmodus (TrophyInspect).
  */
 
 const byDateDesc = (a, b) => (b.completedDate || '').localeCompare(a.completedDate || '') || a.title.localeCompare(b.title, 'nb');
+const MASK = { '--trophy-mask': `url(${PLATINUM_URL})` };
+const TROPHY_H = 'h-[118px] sm:h-[140px]';
+
+function useColumns() {
+  const get = () => (window.matchMedia('(min-width: 1024px)').matches ? 5 : window.matchMedia('(min-width: 640px)').matches ? 3 : 2);
+  const [cols, setCols] = useState(get);
+  useEffect(() => {
+    const mqs = ['(min-width: 1024px)', '(min-width: 640px)'].map((q) => window.matchMedia(q));
+    const on = () => setCols(get());
+    mqs.forEach((m) => m.addEventListener('change', on));
+    return () => mqs.forEach((m) => m.removeEventListener('change', on));
+  }, []);
+  return cols;
+}
+
+const rowDelay = (index, cols) => ({ '--row-delay': `${Math.floor(index / cols) * 260}ms` });
 
 function Stat({ icon: Icon, label, value, sub }) {
   return (
@@ -24,126 +45,204 @@ function Stat({ icon: Icon, label, value, sub }) {
   );
 }
 
-/** Ett skap med hyller. Barna er rutene. */
-function Cabinet({ children, label }) {
+/** Ett skap: metallramme, glassfront som speiler musa, og lys som tennes når skapet synes. */
+function Cabinet({ label, lit, children }) {
+  const light = usePointerLight();
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const el = light.ref.current;
+    if (!el || !('IntersectionObserver' in window)) {
+      setOn(true);
+      return undefined;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setOn(true);
+          io.disconnect();
+        }
+      },
+      { threshold: 0.15 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
-    <div
-      role="list"
-      aria-label={label}
-      className="shelf-cabinet grid grid-cols-2 gap-x-2 overflow-hidden rounded-3xl px-2 pt-6 sm:grid-cols-3 sm:px-4 lg:grid-cols-5"
-    >
-      {children}
+    <div className="shelf-frame" style={{ '--lit': lit }}>
+      <div
+        {...light}
+        data-lit={on ? '' : undefined}
+        role="list"
+        aria-label={label}
+        className="shelf-cabinet relative grid grid-cols-2 gap-x-2 overflow-hidden rounded-[22px] px-2 pt-6 sm:grid-cols-3 sm:px-4 lg:grid-cols-5"
+      >
+        {children}
+        <span className="shelf-glass" aria-hidden="true" />
+      </div>
     </div>
   );
 }
 
-function Plaque({ title, line }) {
+function Plaque({ title, line, muted = false }) {
   return (
-    <span className="flex h-[var(--board)] flex-col items-center justify-center px-2 text-center">
-      <span className="line-clamp-1 w-full text-[14px] font-semibold leading-tight text-white">{title}</span>
-      <span className="mt-0.5 line-clamp-1 w-full text-[12px] text-slate-400">{line}</span>
+    <span className="relative flex h-[var(--board)] flex-col items-center justify-center px-2 text-center">
+      <span className={`line-clamp-1 w-full text-[14px] font-semibold leading-tight ${muted ? 'text-slate-500' : 'text-white'}`}>{title}</span>
+      <span className={`mt-0.5 line-clamp-1 w-full text-[12px] ${muted ? 'text-slate-600' : 'text-slate-400'}`}>{line}</span>
     </span>
   );
 }
 
-function PlatinumSlot({ game, index, onOpen }) {
-  const { rgb, ready } = useCoverColor(game.cover, game.title);
+function Dust() {
+  return (
+    <span className="shelf-dust" aria-hidden="true">
+      <i style={{ '--x': '34%', '--d': '0s' }} />
+      <i style={{ '--x': '58%', '--d': '-3.2s' }} />
+      <i style={{ '--x': '66%', '--d': '-6.1s' }} />
+    </span>
+  );
+}
+
+function PlatinumSlot({ game, index, cols, hidden, onInspect }) {
+  const { rgb } = useCoverColor(game.cover, game.title);
+  const light = usePointerLight();
+  const trophyRef = useRef(null);
   const date = game.completedDate ? fmtMonth(game.completedDate) : 'Uten dato';
   const line = [date, game.hours > 0 ? fmtHours(game.hours, true) : null].filter(Boolean).join(' · ');
   return (
-    <div role="listitem" className="rise" style={{ animationDelay: `${Math.min(index, 10) * 60}ms` }}>
+    <div role="listitem" className="shelf-slot relative" style={{ ...rowDelay(index, cols), ...coverVars(rgb), ...MASK }}>
+      <span className="shelf-led" aria-hidden="true" />
       <button
         type="button"
-        onClick={() => onOpen(game.id)}
-        style={coverVars(rgb)}
-        aria-label={`${game.title}, Platinum ${date}. Vis detaljer`}
-        className="group flex h-[var(--row)] w-full flex-col rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        {...light}
+        onClick={() => onInspect(game.id, trophyRef.current)}
+        aria-label={`${game.title}, Platinum ${date}. Vis frem`}
+        className="tilt group relative flex h-[var(--row)] w-full flex-col rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
       >
         <span className="relative flex flex-1 items-end justify-center">
-          <span
-            className={`pointer-events-none absolute bottom-4 left-1/2 h-28 w-28 -translate-x-1/2 rounded-full bg-[rgb(var(--cover)/0.45)] blur-2xl transition duration-500 group-hover:scale-125 ${
-              ready ? 'opacity-100' : 'opacity-0'
-            }`}
-            aria-hidden="true"
-          />
+          <span className="shelf-cone" aria-hidden="true" />
+          <Dust />
           <Cover
             cover={game.cover}
             title={game.title}
             className="absolute bottom-1 left-[calc(50%-4.6rem)] w-[4.25rem] -rotate-[9deg] rounded-lg shadow-[0_10px_24px_-8px_rgba(0,0,0,.9)] ring-1 ring-white/15 transition duration-300 group-hover:-rotate-[13deg] sm:left-[calc(50%-5.2rem)] sm:w-[5rem]"
           />
-          <PlatinumIcon className="relative ml-8 h-[118px] transition duration-300 group-hover:-translate-y-2 sm:h-[140px]" />
+          <span
+            ref={trophyRef}
+            data-trophy-id={game.id}
+            className={`trophy-tilt relative ml-8 block transition-opacity duration-200 ${hidden ? 'opacity-0' : ''}`}
+          >
+            <PlatinumIcon className={`block ${TROPHY_H}`} />
+            <span className="trophy-sheen" aria-hidden="true" />
+          </span>
         </span>
-        <Plaque title={game.title} line={line} />
+        <span className="relative block">
+          <span className="shelf-reflection" aria-hidden="true">
+            <PlatinumIcon className={`block ${TROPHY_H}`} glow={false} />
+          </span>
+          <Plaque title={game.title} line={line} />
+        </span>
       </button>
     </div>
   );
 }
 
-/** Trofé som fylles nedenfra etter hvor langt du har kommet. */
-function ProgressSlot({ game, info, index, onOpen }) {
+/** Spill du spiller nå: en glassilhuett som fylles med lys nedenfra. */
+function GhostSlot({ game, info, index, cols, onOpen }) {
+  const { rgb } = useCoverColor(game.cover, game.title);
+  const light = usePointerLight();
   const line = info.total ? `${info.pct} % · ${info.earned} av ${info.total}` : `${info.pct} %`;
   return (
-    <div role="listitem" className="rise" style={{ animationDelay: `${Math.min(index, 10) * 60}ms` }}>
+    <div
+      role="listitem"
+      className="shelf-slot relative"
+      style={{ ...rowDelay(index, cols), ...coverVars(rgb), ...MASK, '--fill-top': `${100 - info.pct}%` }}
+    >
+      <span className="shelf-led shelf-led-dim" aria-hidden="true" />
       <button
         type="button"
+        {...light}
         onClick={() => onOpen(game.id)}
-        aria-label={`${game.title}, ${info.pct} prosent av troféene. Vis detaljer`}
-        className="group flex h-[var(--row)] w-full flex-col rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+        aria-label={`Neste: ${game.title}, ${info.pct} prosent av troféene. Vis detaljer`}
+        className="tilt group relative flex h-[var(--row)] w-full flex-col rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
       >
         <span className="relative flex flex-1 items-end justify-center">
-          <span className="relative transition duration-300 group-hover:-translate-y-2">
-            <PlatinumIcon className="h-[118px] opacity-25 grayscale sm:h-[140px]" glow={false} />
+          <span className="trophy-tilt relative block">
+            <PlatinumIcon className={`trophy-ghost block ${TROPHY_H}`} glow={false} />
             <span className="absolute inset-0" style={{ clipPath: `inset(${100 - info.pct}% 0 0 0)` }}>
-              <PlatinumIcon className="h-[118px] sm:h-[140px]" />
+              <PlatinumIcon className={`block ${TROPHY_H}`} />
             </span>
+            <span className="fill-line" aria-hidden="true" />
           </span>
           <span className="absolute right-3 top-3 rounded-full bg-ink-950/80 px-2 py-0.5 font-display text-sm font-bold tabular-nums text-cyan-200 ring-1 ring-inset ring-cyan-400/30">
             {info.pct} %
           </span>
         </span>
-        <Plaque title={game.title} line={line} />
+        <Plaque title={`Neste: ${game.title}`} line={line} />
       </button>
     </div>
   );
 }
 
-function EmptySlot({ text }) {
+function EmptySlot({ index, cols, first }) {
   return (
-    <div role="listitem" className="flex h-[var(--row)] flex-col">
-      <span className="flex flex-1 items-end justify-center pb-1">
-        <span className="grid h-[118px] w-[74px] place-items-center rounded-2xl border-2 border-dashed border-white/10 sm:h-[140px] sm:w-[86px]">
-          <Trophy size={26} className="text-slate-600" />
+    <div role="listitem" className="shelf-slot relative" style={rowDelay(index, cols)}>
+      <span className="shelf-led shelf-led-dim" aria-hidden="true" />
+      <div className="flex h-[var(--row)] flex-col">
+        <span className="flex flex-1 items-end justify-center">
+          <PlatinumIcon className={`trophy-empty block ${TROPHY_H}`} glow={false} />
         </span>
-      </span>
-      <Plaque title="Ledig plass" line={text} />
+        <Plaque title="Ledig plass" line={first ? 'Den første får æresplassen' : 'Venter på neste Platinum'} muted />
+      </div>
     </div>
   );
 }
 
-export default function TrophyShelf({ games, onOpen }) {
+export default function TrophyShelf({ games, editMode, onOpen }) {
+  const cols = useColumns();
+  const [inspect, setInspect] = useState(null);
+
   const data = useMemo(() => {
     const plats = games.filter((g) => g.platinum).sort(byDateDesc);
+    const thisYear = String(new Date().getFullYear());
     const years = new Map();
     for (const g of plats) {
       const y = g.completedDate ? g.completedDate.slice(0, 4) : 'Uten dato';
       if (!years.has(y)) years.set(y, []);
       years.get(y).push(g);
     }
-    const groups = [...years.entries()].sort(([a], [b]) => (a === 'Uten dato' ? 1 : b === 'Uten dato' ? -1 : b.localeCompare(a)));
-    const onTheWay = games
-      .filter((g) => !g.platinum && (g.status === 'playing' || g.status === 'completed'))
+    const ghosts = games
+      .filter((g) => g.status === 'playing' && !g.platinum)
       .map((g) => ({ game: g, info: trophyInfo(g) }))
-      .filter(({ info }) => info && info.pct > 0 && info.pct < 100)
-      .sort((a, b) => b.info.pct - a.info.pct);
+      .filter(({ info }) => info && info.pct < 100);
+    if (!years.has(thisYear) && (ghosts.length || !plats.length)) years.set(thisYear, []);
+    const groups = [...years.entries()].sort(([a], [b]) => (a === 'Uten dato' ? 1 : b === 'Uten dato' ? -1 : b.localeCompare(a)));
+    const order = groups.flatMap(([, list]) => list);
     const completed = games.filter((g) => g.status === 'completed').length;
     const hours = plats.reduce((s, g) => s + (Number(g.hours) || 0), 0);
     const fastest = plats.filter((g) => g.hours > 0).sort((a, b) => a.hours - b.hours)[0];
     const newest = plats.find((g) => g.completedDate);
-    return { plats, groups, onTheWay, completed, hours, fastest, newest };
+    return { plats, groups, ghosts, order, thisYear, completed, hours, fastest, newest };
   }, [games]);
 
-  const { plats, groups, onTheWay, completed, hours, fastest, newest } = data;
-  let n = 0;
+  const { plats, groups, ghosts, order, thisYear, completed, hours, fastest, newest } = data;
+  // Lys er en belønning: svakt med få Platinum, fullt fra 20.
+  const lit = (0.35 + 0.65 * Math.min(1, plats.length / 20)).toFixed(3);
+  const activeId = inspect ? order[inspect.index]?.id : null;
+
+  const openInspect = (id, el) => {
+    const index = order.findIndex((g) => g.id === id);
+    if (index >= 0) setInspect({ index, origin: el?.getBoundingClientRect() ?? null });
+  };
+  const showcase = () => {
+    const el = document.querySelector(`[data-trophy-id="${CSS.escape(order[0].id)}"]`);
+    openInspect(order[0].id, el);
+  };
+  const closeInspect = (id) => {
+    setInspect(null);
+    const el = document.querySelector(`[data-trophy-id="${CSS.escape(id)}"]`);
+    el?.closest('button')?.focus({ preventScroll: true });
+  };
 
   return (
     <section aria-labelledby="shelf-title">
@@ -158,7 +257,12 @@ export default function TrophyShelf({ games, onOpen }) {
               <h1 id="shelf-title" className="font-display text-[clamp(2.2rem,5vw,3.5rem)] font-bold leading-[1.05] tracking-tight text-white">
                 Troféhylla
               </h1>
-              <p className="mt-3 max-w-xl text-[17px] text-slate-300">Alle Platinum-troféene, samlet på ett sted. Trykk på et trofé for å se spillet.</p>
+              <p className="mt-3 max-w-xl text-[17px] text-slate-300">Alle Platinum-troféene, samlet i ett skap. Trykk på et trofé for å vise det frem.</p>
+              {plats.length > 0 && (
+                <button type="button" onClick={showcase} className="btn-ghost mt-5">
+                  <Play size={17} /> Vis frem samlingen
+                </button>
+              )}
             </div>
             <div className="flex items-center gap-4">
               <PlatinumIcon className="h-20" />
@@ -178,7 +282,7 @@ export default function TrophyShelf({ games, onOpen }) {
                 sub={`${plats.length} av ${completed} fullførte`}
               />
               <Stat icon={Timer} label="Raskeste Platinum" value={fastest ? fmtHours(fastest.hours, true) : '–'} sub={fastest?.title} />
-              <Stat icon={Trophy} label="Nyeste" value={newest ? fmtMonth(newest.completedDate, true) : "–"} sub={newest?.title} />
+              <Stat icon={Trophy} label="Nyeste" value={newest ? fmtMonth(newest.completedDate, true) : '–'} sub={newest?.title} />
             </div>
           )}
         </div>
@@ -186,48 +290,50 @@ export default function TrophyShelf({ games, onOpen }) {
 
       <div className="wrap py-10 lg:py-12">
         <div className="mx-auto max-w-6xl space-y-12">
-          {groups.length === 0 ? (
-            <div>
-              <h2 className="mb-4 font-display text-2xl font-bold text-white">Ingen Platinum ennå</h2>
-              <Cabinet label="Tom hylle">
-                <EmptySlot text="Den første får æresplassen" />
-                <EmptySlot text="Venter på deg" />
-                <div className="hidden sm:block">
-                  <EmptySlot text="Venter på deg" />
-                </div>
-              </Cabinet>
-            </div>
-          ) : (
-            groups.map(([year, list]) => (
+          {groups.map(([year, list]) => {
+            const isNow = year === thisYear;
+            const extra = isNow ? ghosts : [];
+            const count = list.length + extra.length;
+            const empties = isNow ? (count === 0 ? cols : (cols - (count % cols)) % cols) : 0;
+            let i = 0;
+            return (
               <div key={year}>
-                <h2 className="mb-4 flex items-baseline gap-3 font-display text-2xl font-bold text-white">
+                <h2 className="mb-4 flex flex-wrap items-baseline gap-x-3 font-display text-2xl font-bold text-white">
                   {year}
-                  <span className="text-base font-semibold text-slate-400">
-                    {list.length} Platinum
-                  </span>
+                  <span className="text-base font-semibold text-slate-400">{list.length} Platinum</span>
+                  {extra.length > 0 && <span className="text-base font-semibold text-cyan-300/80">{extra.length} på vei</span>}
                 </h2>
-                <Cabinet label={`Platinum ${year}`}>
+                <Cabinet label={`Platinum ${year}`} lit={lit}>
                   {list.map((g) => (
-                    <PlatinumSlot key={g.id} game={g} index={n++} onOpen={onOpen} />
+                    <PlatinumSlot key={g.id} game={g} index={i++} cols={cols} hidden={g.id === activeId} onInspect={openInspect} />
+                  ))}
+                  {extra.map(({ game, info }) => (
+                    <GhostSlot key={game.id} game={game} info={info} index={i++} cols={cols} onOpen={onOpen} />
+                  ))}
+                  {Array.from({ length: empties }, (_, k) => (
+                    <EmptySlot key={`tom-${k}`} index={i++} cols={cols} first={!plats.length && k === 0} />
                   ))}
                 </Cabinet>
               </div>
-            ))
-          )}
-
-          {onTheWay.length > 0 && (
-            <div>
-              <h2 className="mb-1 font-display text-2xl font-bold text-white">På vei mot Platinum</h2>
-              <p className="mb-4 text-[15px] text-slate-400">Troféet fylles opp etter hvor mange troféer som er låst opp.</p>
-              <Cabinet label="På vei mot Platinum">
-                {onTheWay.map(({ game, info }) => (
-                  <ProgressSlot key={game.id} game={game} info={info} index={n++} onOpen={onOpen} />
-                ))}
-              </Cabinet>
-            </div>
-          )}
+            );
+          })}
         </div>
       </div>
+
+      {inspect && order[inspect.index] && (
+        <TrophyInspect
+          list={order}
+          index={inspect.index}
+          origin={inspect.origin}
+          editMode={editMode}
+          onIndex={(index) => setInspect((s) => ({ ...s, index }))}
+          onClose={closeInspect}
+          onDetail={(id) => {
+            setInspect(null);
+            onOpen(id);
+          }}
+        />
+      )}
     </section>
   );
 }

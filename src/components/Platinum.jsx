@@ -1,5 +1,8 @@
 import platinumUrl from '../assets/platinum.webp';
 
+/** Bildet av troféet, til masker (glans som følger troféformen). */
+export const PLATINUM_URL = platinumUrl;
+
 /** Det offisielle Platinum-troféet (PS5). Bildet bygges inn i siden ved bygging. */
 export function PlatinumIcon({ className = 'h-6', glow = true, alt = '' }) {
   return (
