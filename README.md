@@ -64,7 +64,15 @@ Siden har fire visninger i toppmenyen: `#forside`, `#alle-spill`, `#topplista` o
 
 ## Troféhylla
 
-Alle Platinum-troféene står på glasshyller, gruppert etter år, med måned og timer. Hvert trofé har en glød i fargen fra spillets cover. Under ligger «På vei mot Platinum»: spill du spiller eller har fullført, der troféet fylles opp nedenfra etter hvor mange troféer du har låst opp. Adressen er `#trofehylla`.
+Et vitrineskap per år. Lysstripene tennes rad for rad når skapet kommer til syne, hvert trofé har en lyskjegle i coverets farge og et speilbilde i glasshylla, og troféene vipper i 3D mot musa. Skapene lyser sterkere jo flere Platinum du har (fullt fra 20). Spill du spiller nå, står som glassilhuetter på årets hylle og fylles med lys nedenfra etter trofé-prosenten. Adressen er `#trofehylla`.
+
+**Visningsmodus:** trykk på et trofé, så flyr det til en sokkel under spotlys med en plakett (måned, timer, score, troféer og «Historien bak», som hentes fra notatet på spillet). Piltastene eller sveip blar, og Esc lukker. «Vis frem samlingen» starter fra det nyeste troféet.
+
+## Platinum-øyeblikket
+
+Når et spill får Platinum i fullført-visningen, spilles en egen sekvens etter at totalscoren er avslørt: lyssøyle, troféet som stiger, «PLATINUM» og lysringer. Troféet lander i «Platinum låst opp»-boksen, og Troféhylla i menyen får «+1» til du har besøkt den. Øyeblikket endrer ingen data. Klikk, Esc eller «Hopp over» avslutter, og «Spill av Platinum-øyeblikket» spiller det igjen, også fra visningsmodusen i Troféhylla.
+
+Lyden (laget i nettleseren, uten lydfiler) står av som standard. Slå den på med høyttalerknappen i fullført-visningen eller i øyeblikket, så huskes valget.
 
 ## Thorphy Wrapped
 
@@ -111,7 +119,12 @@ src/
   components/
     Header.jsx            toppmeny: Forside / Alle spill / Topplista / Minispill
     NowPlaying.jsx        «Spiller nå» og «Neste i køen» på forsiden
-    TrophyShelf.jsx       siden «Troféhylla»
+    TrophyShelf.jsx       siden «Troféhylla» (vitrineskapet)
+    TrophyInspect.jsx     visningsmodus med sokkel og spotlys
+    PlatinumMoment.jsx    Platinum-øyeblikket
+    GameTheme.jsx         spillets farger på hele siden
+    Holo.jsx              lys som følger musa, holo-kort
+    TestLab.jsx           bryteren på testsiden (bare med VITE_TESTLAB=1)
     Wrapped.jsx           Thorphy Wrapped og banneret på Forsiden
     MiniGames.jsx         siden «Minispill»: quiz, Tidsmaskinen, blind rangering
     GuessGames.jsx        Gjett coveret og Emoji-gåten
@@ -135,7 +148,8 @@ src/
     backend.js            delt modus: innebygde data, publisering, admin-sjekk
     supabase.js           Supabase: lesing, lagring, bildeopplasting og admin-sjekk
     pool.js               samler spillene til Tidsmaskinen, Gjett coveret og Spillklassikere
-    coverColor.js         henter hovedfargen fra et cover
+    coverColor.js         henter fargepaletten fra et cover
+    chime.js              lyden til Platinum-øyeblikket (Web Audio)
     wrapped.js            tallene til Thorphy Wrapped
     template.js           malen for den publiserte siden
     covers.js             genererte SVG-cover (1024×1024)

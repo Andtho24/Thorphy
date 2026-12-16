@@ -1,5 +1,7 @@
 import { Eye, EyeOff, Plus, Radio, Trophy } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { BRAND, CHANNEL } from '../lib/constants';
+import { NEW_TROPHY_EVENT, clearNewTrophy, hasNewTrophy } from '../lib/newTrophy';
 
 export const NAV = [
   { id: 'home', label: 'Forside', href: '#forside' },
@@ -21,7 +23,35 @@ export function BrandMark({ size = 'md' }) {
   );
 }
 
+/** «+1» på Troféhylla etter en ny Platinum, til hylla er besøkt. */
+function useNewTrophy(view) {
+  const [on, setOn] = useState(hasNewTrophy);
+  useEffect(() => {
+    const sync = () => setOn(hasNewTrophy());
+    window.addEventListener(NEW_TROPHY_EVENT, sync);
+    return () => window.removeEventListener(NEW_TROPHY_EVENT, sync);
+  }, []);
+  useEffect(() => {
+    if (view === 'shelf' && hasNewTrophy()) clearNewTrophy();
+  }, [view]);
+  return on;
+}
+
+function PlusOne({ corner = false }) {
+  return (
+    <span
+      className={`new-trophy rounded-full bg-cyan-400 px-1.5 py-0.5 font-display text-[11px] font-extrabold leading-none text-ink-950 ${
+        corner ? 'absolute -right-0.5 -top-1.5' : 'ml-1.5'
+      }`}
+      aria-label="ny Platinum"
+    >
+      +1
+    </span>
+  );
+}
+
 export default function Header({ view, editMode, canEdit, viewerPreview, onTogglePreview, onAdd }) {
+  const newTrophy = useNewTrophy(view);
   return (
     <header className="site-header sticky top-[var(--lab-h,0px)] z-30 border-b border-white/[0.06] bg-ink-900/85 backdrop-blur-xl transition-[background-color] duration-700">
       <span className="game-line" aria-hidden="true" />
@@ -43,6 +73,7 @@ export default function Header({ view, editMode, canEdit, viewerPreview, onToggl
                 }`}
               >
                 {n.label}
+                {n.id === 'shelf' && newTrophy && <PlusOne />}
                 <span
                   className={`absolute inset-x-3 bottom-0 h-0.5 rounded-full transition ${active ? 'nav-underline' : 'bg-transparent'}`}
                 />
@@ -102,11 +133,12 @@ export default function Header({ view, editMode, canEdit, viewerPreview, onToggl
                 key={n.id}
                 href={n.href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex h-11 items-center justify-center whitespace-nowrap rounded-xl px-0.5 text-[13px] font-semibold tracking-tight transition ${
+                className={`relative flex h-11 items-center justify-center whitespace-nowrap rounded-xl px-0.5 text-[13px] font-semibold tracking-tight transition ${
                   active ? 'bg-cyan-400/10 text-cyan-300 ring-1 ring-inset ring-cyan-400/50' : 'text-slate-400 hover:bg-white/5 hover:text-white'
                 }`}
               >
                 {n.short || n.label}
+                {n.id === 'shelf' && newTrophy && <PlusOne corner />}
               </a>
             );
           })}

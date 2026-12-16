@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, ChevronsUp, Expand, Flag, Minimize, Minus, Plus, RotateCcw, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronsUp, Expand, Flag, Minimize, Minus, Plus, RotateCcw, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import Cover, { coverVars, useCoverColor, useCoverSrc } from './Cover';
 import { PlatinumIcon } from './Platinum';
+import PlatinumMoment from './PlatinumMoment';
+import { setSoundOn, soundOn } from '../lib/chime';
+import { clearNewTrophy, markNewTrophy } from '../lib/newTrophy';
 import { BrandMark } from './Header';
 import { MonthYear, PlatinumToggle, TrophyFields } from './GameForm';
 import { CRITERIA, platformInfo } from '../lib/constants';
@@ -14,6 +17,8 @@ import { rankGames, rankOf } from '../lib/stats';
  * Detaljer → fem kategorier én og én → totalscoren avsløres → spillet klatrer
  * opp rangeringen fra bunnen til riktig plass. Lik score gir delt plass.
  * Ingenting lagres før «Lagre i loggen».
+ * Med Platinum spilles Platinum-øyeblikket når totalscoren er avslørt. Det ligger
+ * bare oppå og endrer ingen data.
  */
 
 const ROW = 76;
@@ -288,10 +293,15 @@ function Rate({ ci, ratings, setRating, onBack, onNext }) {
 }
 
 /* ---------- Steg 3: avsløring ---------- */
-function Reveal({ game, total, ratings, platinum, trophy, onBack, onNext }) {
+function Reveal({ game, total, ratings, platinum, trophy, onBack, onNext, onRevealed, iconRef, hideIcon, onReplay }) {
   const instant = reduceMotion();
   const [shown, setShown] = useState(instant ? total : 0);
   const [done, setDone] = useState(instant);
+
+  useEffect(() => {
+    if (done) onRevealed?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
 
   useEffect(() => {
     if (instant) return undefined;
@@ -341,12 +351,18 @@ function Reveal({ game, total, ratings, platinum, trophy, onBack, onNext }) {
           ))}
         </ul>
         {platinum && done && (
-          <div className="rise mt-8 flex items-center gap-5">
-            <PlatinumIcon className="h-24" />
+          <div className="rise mt-8 flex flex-wrap items-center gap-5">
+            <span ref={iconRef} className={`block transition-opacity duration-200 ${hideIcon ? 'opacity-0' : 'opacity-100'}`}>
+              <PlatinumIcon className="h-24" />
+            </span>
             <div>
               <p className="font-display text-3xl font-bold text-white">Platinum låst opp</p>
               <p className="mt-1 text-lg text-slate-300">{trophy?.total ? `Alle ${trophy.total} troféer` : 'Alle troféer'}</p>
+              <p className="mt-1 text-sm font-semibold text-cyan-200">+1 i troféhylla</p>
             </div>
+            <button type="button" onClick={onReplay} disabled={hideIcon} className="btn-ghost h-11 px-4 disabled:opacity-40">
+              <Sparkles size={16} /> Spill av Platinum-øyeblikket
+            </button>
           </div>
         )}
         {!platinum && trophy && done && (
@@ -506,6 +522,10 @@ export default function CompletionShow({ game, games, onClose, onSave }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [fullscreen, setFullscreen] = useState(false);
+  const [moment, setMoment] = useState(false);
+  const [sound, setSound] = useState(soundOn);
+  const momentShown = useRef(false);
+  const platIconRef = useRef(null);
   const [d, setD] = useState(() => ({
     hours: game.hours || '',
     completedDate: thisMonth(),
@@ -569,9 +589,13 @@ export default function CompletionShow({ game, games, onClose, onSave }) {
     const scores = [...others.map((o) => o.s), total];
     const rank = rankOf(total, scores);
     const tied = others.some((o) => o.s === total);
+    // «+1» på Troféhylla i menyen for nye Platinum. Settes før lagringen, fordi siden kan lastes på nytt etterpå.
+    const newPlat = finalGame.platinum && !game.platinum;
+    if (newPlat) markNewTrophy();
     try {
       await onSave(finalGame, { rankText: tied ? `delt ${rank}. plass` : `${rank}. plass` });
     } catch (e) {
+      if (newPlat) clearNewTrophy();
       setError(e.message || 'Kunne ikke lagre. Prøv igjen.');
       setSaving(false);
     }
@@ -614,6 +638,19 @@ export default function CompletionShow({ game, games, onClose, onSave }) {
           {confirmClose && (
             <span className="hidden text-sm text-slate-300 sm:inline">Lukke uten å lagre? Trykk igjen.</span>
           )}
+          <button
+            type="button"
+            onClick={() => {
+              setSound(!sound);
+              setSoundOn(!sound);
+            }}
+            aria-pressed={sound}
+            aria-label={sound ? 'Lyd på' : 'Lyd av'}
+            title={sound ? 'Lyd på (Platinum-øyeblikket)' : 'Lyd av (Platinum-øyeblikket)'}
+            className="grid h-11 w-11 place-items-center rounded-full bg-white/[0.06] text-slate-200 hover:bg-white/10 hover:text-white"
+          >
+            {sound ? <Volume2 size={18} /> : <VolumeX size={18} />}
+          </button>
           <button
             type="button"
             onClick={toggleFullscreen}
@@ -659,6 +696,15 @@ export default function CompletionShow({ game, games, onClose, onSave }) {
               go('rate');
             }}
             onNext={() => go('board')}
+            onRevealed={() => {
+              if (d.platinum && !momentShown.current) {
+                momentShown.current = true;
+                setMoment(true);
+              }
+            }}
+            iconRef={platIconRef}
+            hideIcon={moment}
+            onReplay={() => setMoment(true)}
           />
         )}
         {step === 'board' && (
@@ -683,6 +729,15 @@ export default function CompletionShow({ game, games, onClose, onSave }) {
           </div>
         )}
       </div>
+
+      {moment && (
+        <PlatinumMoment
+          title={game.title}
+          trophies={trophy?.total}
+          getTarget={() => platIconRef.current}
+          onDone={() => setMoment(false)}
+        />
+      )}
     </div>
   );
 }
