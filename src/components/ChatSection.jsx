@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Crown, Gem, MessageSquare, Pause, Play, Radio, TriangleAlert, Users } from 'lucide-react';
+import { Crown, Gem, MessageSquare, Pause, Play, Radio, ShieldBan, TriangleAlert, Undo2, Users, X } from 'lucide-react';
 import { TESTLAB } from './TestLab';
 import { CHANNEL as SITE } from '../lib/constants';
 import { connectTwitchChat } from '../lib/twitchChat';
@@ -44,7 +44,22 @@ function Name({ c, className = '' }) {
   );
 }
 
-function FounderSlot({ no, c }) {
+function RemoveBtn({ c, onRemove }) {
+  if (!onRemove) return null;
+  return (
+    <button
+      type="button"
+      onClick={() => onRemove(c)}
+      title={`Fjern ${c.display_name || 'chatteren'} fra lista (bot eller spam)`}
+      aria-label={`Fjern ${c.display_name || 'chatteren'} fra lista`}
+      className="relative z-[1] grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-500 ring-1 ring-inset ring-white/10 transition hover:bg-rose-500/15 hover:text-rose-200 hover:ring-rose-400/40"
+    >
+      <X size={14} />
+    </button>
+  );
+}
+
+function FounderSlot({ no, c, onRemove }) {
   if (!c)
     return (
       <div className="flex min-h-[3.75rem] items-center gap-2.5 rounded-xl border border-dashed lg:min-h-[3rem] lg:flex-1 border-white/10 px-2.5 py-2 sm:gap-3 sm:px-3">
@@ -63,14 +78,20 @@ function FounderSlot({ no, c }) {
           <span className="hidden sm:inline"> {new Date(c.first_seen).getFullYear()}</span>
         </span>
       </span>
-      <Gem size={15} className="ml-auto hidden shrink-0 text-cyan-300/80 sm:block" aria-hidden="true" />
+      {onRemove ? (
+        <span className="ml-auto">
+          <RemoveBtn c={c} onRemove={onRemove} />
+        </span>
+      ) : (
+        <Gem size={15} className="ml-auto hidden shrink-0 text-cyan-300/80 sm:block" aria-hidden="true" />
+      )}
     </div>
   );
 }
 
 const MEDAL = ['text-amber-300', 'text-slate-200', 'text-orange-300'];
 
-function Row({ r, rank, max }) {
+function Row({ r, rank, max, onRemove }) {
   const pts = points(r);
   const top = rank === 1;
   return (
@@ -98,11 +119,13 @@ function Row({ r, rank, max }) {
         <span className={`block font-display text-xl font-extrabold tabular-nums ${top ? 'text-cyan-200' : 'text-white'}`}>{fmtInt(pts)}</span>
         <span className="block text-[11px] uppercase tracking-wider text-slate-500">poeng</span>
       </span>
+      <RemoveBtn c={r} onRemove={onRemove} />
     </li>
   );
 }
 
-function AdminBar({ on, setOn, conn, snap, otherTab }) {
+function AdminBar({ on, setOn, conn, snap, otherTab, blocked, onRestore, needsMigration }) {
+  const [showBlocked, setShowBlocked] = useState(false);
   const label = !on
     ? 'Chatte-telleren er satt på pause'
     : otherTab
@@ -127,11 +150,40 @@ function AdminBar({ on, setOn, conn, snap, otherTab }) {
           {snap.lastSaved ? ` · lagret ${fmtTime(snap.lastSaved)}` : ''}
         </span>
       )}
+      {on && !otherTab && snap?.spam > 0 && (
+        <span className="inline-flex items-center gap-1.5 text-slate-400">
+          <ShieldBan size={14} className="text-rose-300" /> {fmtInt(snap.spam)} spam stoppet
+        </span>
+      )}
       {snap?.saveError && <span className="text-rose-300">Kunne ikke lagre. Prøver igjen om litt.</span>}
+      {blocked.length > 0 && (
+        <button type="button" onClick={() => setShowBlocked((v) => !v)} aria-expanded={showBlocked} className="text-slate-300 underline-offset-2 hover:underline">
+          Fjernet fra lista ({blocked.length})
+        </button>
+      )}
       <button type="button" onClick={() => setOn(!on)} className="btn-ghost ml-auto h-9 px-3 text-sm">
         {on ? <Pause size={15} /> : <Play size={15} />} {on ? 'Pause' : 'Start telleren'}
       </button>
-      <p className="w-full text-[12px] text-slate-500">Bare du ser denne linja. Ha siden åpen mens du streamer, så telles chatten automatisk.</p>
+      {needsMigration && (
+        <p className="w-full text-[13px] text-amber-200">
+          For å kunne fjerne botter må du kjøre supabase/chatten.sql på nytt i Supabase (SQL Editor → New query → Run). Tellingen virker som før i mellomtiden.
+        </p>
+      )}
+      {showBlocked && blocked.length > 0 && (
+        <ul className="w-full divide-y divide-white/5 rounded-lg bg-black/20 ring-1 ring-inset ring-white/10">
+          {blocked.map((c) => (
+            <li key={c.user_id} className="flex items-center gap-3 px-3 py-2">
+              <span className="min-w-0 flex-1 truncate text-slate-300">{c.display_name || c.login}</span>
+              <button type="button" onClick={() => onRestore(c)} className="btn-ghost h-8 px-2.5 text-[13px]">
+                <Undo2 size={14} /> Legg tilbake
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="w-full text-[12px] text-slate-500">
+        Bare du ser denne linja og ×-knappene. Ha siden åpen mens du streamer, så telles chatten automatisk. Spam-meldinger og kontoer du utestenger på Twitch, telles ikke.
+      </p>
     </div>
   );
 }
@@ -147,6 +199,7 @@ export default function ChatSection({ backend, editMode }) {
   const [otherTab, setOtherTab] = useState(false);
   const [reset, setReset] = useState(0);
   const tabId = useRef(Math.random().toString(36).slice(2));
+  const trackerRef = useRef(null);
   const counting = available && editMode && on;
 
   const setOn = (v) => {
@@ -200,7 +253,10 @@ export default function ChatSection({ backend, editMode }) {
         setData({ chatters: s.chatters, months: s.months, state: s.loadError ? (isMissingTable(s.loadError) ? 'mangler' : 'feil') : s.ready ? 'ok' : 'laster' });
       },
     });
-    const stop = TESTLAB ? onSimMessage(tracker.handle) : connectTwitchChat(CHANNEL, { onMessage: tracker.handle, onStatus: setConn });
+    trackerRef.current = tracker;
+    const stop = TESTLAB
+      ? onSimMessage(tracker.handle)
+      : connectTwitchChat(CHANNEL, { onMessage: tracker.handle, onBan: tracker.banned, onStatus: setConn });
     const t = setInterval(() => tracker.flush(), TESTLAB ? 3000 : 15000);
     const onHide = () => document.visibilityState === 'hidden' && tracker.flush();
     document.addEventListener('visibilitychange', onHide);
@@ -211,9 +267,28 @@ export default function ChatSection({ backend, editMode }) {
       document.removeEventListener('visibilitychange', onHide);
       window.removeEventListener('pagehide', tracker.flush);
       tracker.flush();
+      trackerRef.current = null;
       setSnap(null);
     };
   }, [counting, otherTab, store, reset]);
+
+  /** Fjern fra lista eller legg tilbake. Går via telleren når den kjører, ellers rett i databasen. */
+  const setBlocked = async (c, v) => {
+    const t = trackerRef.current;
+    if (t) {
+      t.setBlocked(c.user_id, v);
+      t.flush();
+      return;
+    }
+    const row = { ...c, blocked: v, founder_no: v ? null : c.founder_no };
+    setData((d) => ({ ...d, chatters: d.chatters.map((x) => (x.user_id === c.user_id ? row : x)) }));
+    try {
+      await store.save([row], []);
+    } catch {
+      setReset((n) => n + 1);
+    }
+  };
+  const onRemove = editMode ? (c) => setBlocked(c, true) : null;
 
   if (!available) return null;
   if (data.state === 'mangler' || data.state === 'feil') {
@@ -235,7 +310,7 @@ export default function ChatSection({ backend, editMode }) {
     );
   }
 
-  const founders = new Map(data.chatters.filter((c) => c.founder_no).map((c) => [c.founder_no, c]));
+  const founders = new Map(data.chatters.filter((c) => c.founder_no && !c.blocked).map((c) => [c.founder_no, c]));
   const rows = ranking(data.chatters, data.months, period).slice(0, 10);
   const max = Math.max(1, ...rows.map(points));
   const free = FOUNDERS - founders.size;
@@ -251,7 +326,18 @@ export default function ChatSection({ backend, editMode }) {
         </a>
       </div>
 
-      {editMode && <AdminBar on={on} setOn={setOn} conn={conn} snap={snap} otherTab={otherTab} />}
+      {editMode && (
+        <AdminBar
+          on={on}
+          setOn={setOn}
+          conn={conn}
+          snap={snap}
+          otherTab={otherTab}
+          blocked={data.chatters.filter((c) => c.blocked).sort((a, b) => (b.last_seen || b.first_seen || 0) - (a.last_seen || a.first_seen || 0))}
+          onRestore={(c) => setBlocked(c, false)}
+          needsMigration={!!store?.needsMigration}
+        />
+      )}
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* Grunnleggerne */}
@@ -271,7 +357,7 @@ export default function ChatSection({ backend, editMode }) {
           </p>
           <div className="mt-4 grid grid-cols-2 gap-2 lg:flex lg:flex-1 lg:flex-col">
             {Array.from({ length: FOUNDERS }, (_, i) => (
-              <FounderSlot key={i} no={i + 1} c={founders.get(i + 1)} />
+              <FounderSlot key={i} no={i + 1} c={founders.get(i + 1)} onRemove={founders.get(i + 1)?.user_id.startsWith('skjult-') ? null : onRemove} />
             ))}
           </div>
         </div>
@@ -310,7 +396,7 @@ export default function ChatSection({ backend, editMode }) {
           )}
           <ol className="mt-4 flex flex-1 flex-col gap-1">
             {rows.map((r, i) => (
-              <Row key={r.user_id} r={r} rank={i + 1} max={max} />
+              <Row key={r.user_id} r={r} rank={i + 1} max={max} onRemove={onRemove} />
             ))}
             {Array.from({ length: 10 - rows.length }, (_, i) => (
               <li

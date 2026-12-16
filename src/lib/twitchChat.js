@@ -62,7 +62,7 @@ export function toMessage(p) {
  * onStatus: 'kobler' | 'tilkoblet' | 'kobler-til-igjen' | 'stoppet'
  * Returnerer en funksjon som kobler fra.
  */
-export function connectTwitchChat(channel, { onMessage, onStatus = () => {} }) {
+export function connectTwitchChat(channel, { onMessage, onBan = () => {}, onStatus = () => {} }) {
   const chan = channel.toLowerCase().replace(/^#/, '');
   let ws = null;
   let stopped = false;
@@ -95,6 +95,9 @@ export function connectTwitchChat(channel, { onMessage, onStatus = () => {} }) {
         if (p.command === 'JOIN' || p.command === '366' || p.command === 'ROOMSTATE') {
           tries = 0;
           onStatus('tilkoblet');
+        } else if (p.command === 'CLEARCHAT' && p.trailing && !p.tags['ban-duration']) {
+          // Permanent utestengt av deg eller en moderator
+          onBan({ userId: p.tags['target-user-id'] || `login:${p.trailing.toLowerCase()}`, login: p.trailing.toLowerCase() });
         } else if (p.command === 'RECONNECT') {
           ws.close();
         } else {

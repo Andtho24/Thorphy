@@ -18,8 +18,11 @@ create table if not exists public.chatters (
   first_seen    bigint,
   last_seen     bigint,
   founder_no    int unique check (founder_no between 1 and 10),  -- grunnleggerne: de 10 første
-  hidden        boolean not null default false                   -- !skjulmeg i chatten
+  hidden        boolean not null default false,                  -- !skjulmeg i chatten
+  blocked       boolean default false                            -- fjernet av deg (bot/spam): telles aldri og vises ikke
 );
+-- For deg som kjørte en eldre versjon av fila:
+alter table public.chatters add column if not exists blocked boolean default false;
 
 -- 2) Tall per måned (til «Denne måneden»)
 create table if not exists public.chat_months (
@@ -40,7 +43,7 @@ drop policy if exists "Alle kan lese chattere" on public.chatters;
 drop policy if exists "Admin kan legge til chattere" on public.chatters;
 drop policy if exists "Admin kan endre chattere" on public.chatters;
 drop policy if exists "Admin kan slette chattere" on public.chatters;
-create policy "Alle kan lese chattere" on public.chatters for select using (not hidden or public.is_admin());
+create policy "Alle kan lese chattere" on public.chatters for select using ((not hidden and not coalesce(blocked, false)) or public.is_admin());
 create policy "Admin kan legge til chattere" on public.chatters for insert to authenticated with check (public.is_admin());
 create policy "Admin kan endre chattere" on public.chatters for update to authenticated using (public.is_admin()) with check (public.is_admin());
 create policy "Admin kan slette chattere" on public.chatters for delete to authenticated using (public.is_admin());
@@ -65,7 +68,7 @@ stable
 security definer
 set search_path = ''
 as $$
-  select founder_no, first_seen from public.chatters where hidden and founder_no is not null;
+  select founder_no, first_seen from public.chatters where hidden and not coalesce(blocked, false) and founder_no is not null;
 $$;
 
 grant execute on function public.hidden_founders() to anon, authenticated;

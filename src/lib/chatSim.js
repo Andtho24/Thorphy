@@ -79,8 +79,20 @@ export function seedChat(kind) {
   resetFns.forEach((f) => f());
 }
 
-/** Sender én melding fra en tilfeldig chatter (av og til en helt ny). */
-export function simulate({ fresh = false } = {}) {
+const SPAMS = [
+  'Best viewers and followers on streamboo .com',
+  'Wanna become famous? Buy followers, primes and viewers on dogehype . com',
+  'Hey! Cheap viewers for your stream: bigfollows . xyz',
+];
+
+/** Sender én melding fra en tilfeldig chatter (av og til en helt ny), eller fra en spam-bot. */
+export function simulate({ fresh = false, spam = false } = {}) {
+  if (spam) {
+    const k = Math.floor(Math.random() * 100000);
+    const msg = { userId: `sim-bot-${k}`, login: `viewers_bot${k}`, displayName: `Viewers_Bot${k}`, color: '', text: SPAMS[k % SPAMS.length], ts: Date.now() };
+    msgFns.forEach((f) => f(msg));
+    return;
+  }
   const known = data.chatters.length;
   let name;
   let color;

@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, FlaskConical, MessageSquarePlus, UserPlus } from 'lucide-react';
+import { Bot, ChevronDown, ChevronUp, FlaskConical, MessageSquarePlus, UserPlus } from 'lucide-react';
 import { seedChat, simulate } from '../lib/chatSim';
 
 /*
@@ -20,7 +20,7 @@ const ACTIVE = [
   ['', 'Ingen'],
 ];
 const PLATS = [0, 1, 20];
-const NEW_NOW = 'Chatte-teller og Grunnleggerne (på forsiden)';
+const NEW_NOW = 'Stoppe spam-botter i Chatten (×-knapper og Spam-bot-knappen)';
 const CHATS = ['Tom', 'Noen', 'Full'];
 const LINKS = [
   ['#forside', 'Forside'],
@@ -139,6 +139,9 @@ export default function TestLab({ base, onApply }) {
               </button>
               <button type="button" onClick={() => simulate({ fresh: true })} className="inline-flex items-center gap-1 rounded-md bg-black/30 px-2 py-1 font-semibold ring-1 ring-inset ring-amber-300/25 hover:bg-white/10" title="Simuler en ny chatter">
                 <UserPlus size={14} /> <span className="hidden sm:inline">Ny chatter</span>
+              </button>
+              <button type="button" onClick={() => simulate({ spam: true })} className="inline-flex items-center gap-1 rounded-md bg-black/30 px-2 py-1 font-semibold ring-1 ring-inset ring-amber-300/25 hover:bg-white/10" title="Simuler en spam-bot">
+                <Bot size={14} /> <span className="hidden sm:inline">Spam-bot</span>
               </button>
             </span>
             <span className="hidden flex-wrap items-center gap-x-3 gap-y-1 lg:inline-flex">
