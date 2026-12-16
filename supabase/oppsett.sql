@@ -56,6 +56,8 @@ create table if not exists public.higher_lower_games (
   cover_url    text,
   created_at   timestamptz not null default now()
 );
+-- Spill du fjerner fra poolen på siden, lagres som en rad med cover_url = 'skjult'.
+-- Slett raden for å få spillet tilbake (eller bruk «Legg tilbake» under «Fjernet»).
 
 -- 4) Sikkerhetsregler: alle kan lese, bare admin kan skrive
 alter table public.games enable row level security;

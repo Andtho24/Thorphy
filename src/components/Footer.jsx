@@ -23,9 +23,6 @@ export default function Footer({ mode, editMode, canEdit, email, storageOk, onBa
       <div className="wrap grid gap-8 py-10 md:grid-cols-[minmax(0,1fr)_auto] md:items-start">
         <div>
           <BrandMark />
-          <p className="mt-3 max-w-md text-[15px] text-slate-400">
-            {CHANNEL.name} spiller historiedrevne spill fra start til slutt, ofte helt til Platinum.
-          </p>
           <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[15px]">
             <a href={CHANNEL.twitch} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-slate-300 hover:text-cyan-300">
               <Radio size={16} /> {CHANNEL.twitchLabel}

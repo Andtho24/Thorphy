@@ -1,5 +1,5 @@
 import { createClient } from '@supabase/supabase-js';
-import { normalizeGame, normalizePoolItem } from './storage';
+import { normalizeGame, normalizePoolItem, POOL_HIDDEN } from './storage';
 import { uid } from './format';
 
 /*
@@ -80,7 +80,7 @@ export const rowToGame = (r) =>
     updatedAt: r.updated_at,
   });
 
-export const poolToRow = (p) => ({ id: p.id, title: p.title, release_year: p.year, cover_url: nul(p.cover) });
+export const poolToRow = (p) => ({ id: p.id, title: p.title, release_year: p.year, cover_url: p.hidden ? POOL_HIDDEN : nul(p.cover) });
 export const rowToPool = (r) => normalizePoolItem({ id: r.id, title: r.title, year: r.release_year, cover: r.cover_url });
 
 /* ---------- Lesing og skriving ---------- */
