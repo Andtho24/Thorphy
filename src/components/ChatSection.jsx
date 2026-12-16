@@ -8,6 +8,7 @@ import {
   DAY_POINTS,
   FOUNDERS,
   createTracker,
+  forceLock,
   holdLock,
   isMissingTable,
   points,
@@ -124,7 +125,7 @@ function Row({ r, rank, max, onRemove }) {
   );
 }
 
-function AdminBar({ on, setOn, conn, snap, otherTab, blocked, onRestore, needsMigration }) {
+function AdminBar({ on, setOn, conn, snap, otherTab, onTakeOver, blocked, onRestore, needsMigration }) {
   const [showBlocked, setShowBlocked] = useState(false);
   const label = !on
     ? 'Chatte-telleren er satt på pause'
@@ -159,6 +160,11 @@ function AdminBar({ on, setOn, conn, snap, otherTab, blocked, onRestore, needsMi
       {blocked.length > 0 && (
         <button type="button" onClick={() => setShowBlocked((v) => !v)} aria-expanded={showBlocked} className="text-slate-300 underline-offset-2 hover:underline">
           Fjernet fra lista ({blocked.length})
+        </button>
+      )}
+      {on && otherTab && (
+        <button type="button" onClick={onTakeOver} className="btn-primary h-9 px-3 text-sm">
+          <Play size={15} /> Tell i denne fanen
         </button>
       )}
       <button type="button" onClick={() => setOn(!on)} className="btn-ghost ml-auto h-9 px-3 text-sm">
@@ -236,9 +242,16 @@ export default function ChatSection({ backend, editMode }) {
     const id = tabId.current;
     const tick = () => setOtherTab(!holdLock(id));
     tick();
-    const t = setInterval(tick, 10000);
+    const t = setInterval(tick, 5000);
+    // Merker det med en gang når en annen fane tar over eller slipper.
+    const onStorage = (e) => e.key === 'thorphy.chatLaas' && tick();
+    const onLeave = () => releaseLock(id);
+    window.addEventListener('storage', onStorage);
+    window.addEventListener('pagehide', onLeave);
     return () => {
       clearInterval(t);
+      window.removeEventListener('storage', onStorage);
+      window.removeEventListener('pagehide', onLeave);
       releaseLock(id);
       setOtherTab(false);
     };
@@ -333,6 +346,10 @@ export default function ChatSection({ backend, editMode }) {
           conn={conn}
           snap={snap}
           otherTab={otherTab}
+          onTakeOver={() => {
+            forceLock(tabId.current);
+            setOtherTab(false);
+          }}
           blocked={data.chatters.filter((c) => c.blocked).sort((a, b) => (b.last_seen || b.first_seen || 0) - (a.last_seen || a.first_seen || 0))}
           onRestore={(c) => setBlocked(c, false)}
           needsMigration={!!store?.needsMigration}
