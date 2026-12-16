@@ -5,9 +5,10 @@ export const NAV = [
   { id: 'home', label: 'Forside', href: '#forside' },
   { id: 'games', label: 'Alle spill', href: '#alle-spill' },
   { id: 'top', label: 'Topplista', href: '#topplista' },
+  { id: 'shelf', label: 'Troféhylla', short: 'Troféer', href: '#trofehylla' },
   { id: 'mini', label: 'Minispill', href: '#minispill' },
 ];
-export const VIEW_HASH = Object.fromEntries(NAV.map((n) => [n.id, n.href]));
+export const VIEW_HASH = { ...Object.fromEntries(NAV.map((n) => [n.id, n.href])), wrapped: '#wrapped' };
 
 export function BrandMark({ size = 'md' }) {
   return (
@@ -92,7 +93,7 @@ export default function Header({ view, editMode, canEdit, viewerPreview, onToggl
 
       {/* Mobil: menyen får egen rad så den alltid er synlig */}
       <nav className="border-t border-white/[0.06] md:hidden" aria-label="Hovedmeny">
-        <div className="wrap grid grid-cols-4 gap-1.5 py-2">
+        <div className="wrap grid grid-cols-5 gap-1 py-2">
           {NAV.map((n) => {
             const active = view === n.id;
             return (
@@ -100,11 +101,11 @@ export default function Header({ view, editMode, canEdit, viewerPreview, onToggl
                 key={n.id}
                 href={n.href}
                 aria-current={active ? 'page' : undefined}
-                className={`flex h-11 items-center justify-center whitespace-nowrap rounded-xl px-0.5 text-[14px] font-semibold transition ${
+                className={`flex h-11 items-center justify-center whitespace-nowrap rounded-xl px-0.5 text-[13px] font-semibold tracking-tight transition ${
                   active ? 'bg-cyan-400/10 text-cyan-300 ring-1 ring-inset ring-cyan-400/50' : 'text-slate-400 hover:bg-white/5 hover:text-white'
                 }`}
               >
-                {n.label}
+                {n.short || n.label}
               </a>
             );
           })}

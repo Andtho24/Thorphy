@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CloudUpload, HardDriveUpload, LoaderCircle, TriangleAlert } from 'lucide-react';
 import Header, { VIEW_HASH } from './components/Header';
+import TrophyShelf from './components/TrophyShelf';
+import Wrapped, { WrappedBanner } from './components/Wrapped';
 import NowPlaying from './components/NowPlaying';
 import GameLibrary from './components/GameLibrary';
 import GameDetail from './components/GameDetail';
@@ -73,6 +75,8 @@ const readView = () => {
   if (h === '#alle-spill') return 'games';
   if (h === '#topplista') return 'top';
   if (h === '#minispill') return 'mini';
+  if (h === '#trofehylla') return 'shelf';
+  if (/^#wrapped(-\d{4})?$/.test(h)) return 'wrapped';
   return 'home';
 };
 
@@ -704,7 +708,7 @@ export default function App() {
           <div className="wrap flex min-h-[60vh] items-center justify-center gap-3 text-slate-400">
             <LoaderCircle size={22} className="animate-spin text-cyan-300" /> Henter spillene …
           </div>
-        ) : view === 'home' ? (
+        ) : view === 'home' || view === 'wrapped' ? (
           <>
             <NowPlaying
               game={nowPlaying}
@@ -721,17 +725,28 @@ export default function App() {
               onShowPlanned={showPlanned}
               onRemoveSamples={removeSamples}
             />
+            <WrappedBanner games={games} onOpen={() => go('wrapped')} />
             <StatsDashboard stats={stats} />
             <HomePreview games={games} onOpen={setDetailId} onGo={(patch) => go('games', patch)} />
           </>
         ) : view === 'top' ? (
           <TopList games={games} editMode={editMode} onOpen={setDetailId} />
+        ) : view === 'shelf' ? (
+          <TrophyShelf games={games} onOpen={setDetailId} />
         ) : view === 'mini' ? (
           <MiniGames games={games} pool={pool} editMode={editMode} onManagePool={() => setPoolAdminOpen(true)} />
         ) : (
           <GameLibrary games={games} upNextId={upNext?.id} ui={ui} setUi={setUi} editMode={editMode} onOpen={setDetailId} onAdd={openAdd} />
         )}
       </main>
+
+      {view === 'wrapped' && !booting && (
+        <Wrapped
+          games={games}
+          shareUrl={backend.mode === 'claude' ? '' : `${window.location.origin}${window.location.pathname}`}
+          onClose={() => go('home')}
+        />
+      )}
 
       <Footer
         mode={backend.mode}

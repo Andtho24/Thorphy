@@ -1,11 +1,11 @@
 import { CalendarCheck, CalendarClock, Clock, Flag, Gamepad2, ListPlus, Monitor, Pencil, Play, Quote, Tag, Trash2, Trophy } from 'lucide-react';
 import { PlatinumIcon } from './Platinum';
-import Cover from './Cover';
+import Cover, { coverVars, useCoverColor } from './Cover';
 import { LiveDot, Modal } from './ui';
 import { CRITERIA, STATUS } from '../lib/constants';
 import { fmtHours, fmtMonth, fmtScore, scoreLabel, totalScore, trophyInfo, trophyLong } from '../lib/format';
 
-function ScoreRing({ value }) {
+function ScoreRing({ value, color = '#22d3ee' }) {
   const r = 34;
   const c = 2 * Math.PI * r;
   return (
@@ -17,7 +17,7 @@ function ScoreRing({ value }) {
           cy="42"
           r={r}
           fill="none"
-          stroke="#22d3ee"
+          stroke={color}
           strokeWidth="7"
           strokeLinecap="round"
           strokeDasharray={`${(value / 10) * c} ${c}`}
@@ -46,18 +46,22 @@ function Fact({ icon: Icon, label, value }) {
 export default function GameDetail({ game, editMode, isUpNext, onClose, onEdit, onDelete, onFinish, onPlayNow, onQueue }) {
   const total = game.status === 'completed' ? totalScore(game.ratings) : null;
   const trophy = trophyInfo(game);
+  const { rgb, ready } = useCoverColor(game.cover, game.title);
 
   return (
     <Modal onClose={onClose} labelledBy="detail-title" maxWidth="max-w-4xl">
-      <div className="grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div style={coverVars(rgb)} className="relative isolate grid md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <span
+          className={`pointer-events-none absolute -left-24 -top-24 -z-10 h-[26rem] w-[26rem] rounded-full bg-[rgb(var(--cover)/0.22)] blur-[90px] transition-opacity duration-700 ${
+            ready ? 'opacity-100' : 'opacity-0'
+          }`}
+          aria-hidden="true"
+        />
         <div className="p-4 pb-0 sm:p-6 sm:pb-0 md:pb-6 md:pr-0">
-          <Cover
-            cover={game.cover}
-            title={game.title}
-            alt={`Cover for ${game.title}`}
-            eager
-            className="mx-auto max-w-[420px] rounded-2xl ring-1 ring-white/10 md:max-w-none"
-          />
+          <div className="relative mx-auto max-w-[420px] md:max-w-none">
+            <span className={`cover-glow ${ready ? 'opacity-60' : 'opacity-0'}`} aria-hidden="true" />
+            <Cover cover={game.cover} title={game.title} alt={`Cover for ${game.title}`} eager className="cover-ring relative rounded-2xl" />
+          </div>
           {game.platinum && (
             <div className="mx-auto mt-4 flex max-w-[420px] items-center gap-3 rounded-2xl bg-cyan-400/10 p-3 ring-1 ring-inset ring-cyan-400/30 md:max-w-none">
               <PlatinumIcon className="h-14" />
@@ -104,7 +108,7 @@ export default function GameDetail({ game, editMode, isUpNext, onClose, onEdit, 
                 <span className="font-display font-semibold tabular-nums text-white">{trophy.pct} %</span>
               </div>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-white/10">
-                <div className="h-full rounded-full bg-cyan-400" style={{ width: `${trophy.pct}%` }} />
+                <div className="cover-bar h-full rounded-full" style={{ width: `${trophy.pct}%` }} />
               </div>
             </div>
           )}
@@ -112,7 +116,7 @@ export default function GameDetail({ game, editMode, isUpNext, onClose, onEdit, 
           {total != null && (
             <div className="mt-6 rounded-2xl bg-ink-950/60 p-4 ring-1 ring-inset ring-white/[0.07] sm:p-5">
               <div className="flex items-center gap-4">
-                <ScoreRing value={total} />
+                <ScoreRing value={total} color={`rgb(${rgb})`} />
                 <div>
                   <p className="text-sm text-slate-400">Totalscore</p>
                   <p className="font-display text-xl font-semibold text-white">{scoreLabel(total)}</p>
