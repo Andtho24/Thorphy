@@ -334,6 +334,14 @@ export function holdLock(id) {
     return true;
   }
 }
+/** Ta over tellingen fra en annen fane (den andre stopper ved neste sjekk). */
+export function forceLock(id) {
+  try {
+    localStorage.setItem(LOCK_KEY, JSON.stringify({ id, ts: Date.now() }));
+  } catch {
+    /* ikke kritisk */
+  }
+}
 export function releaseLock(id) {
   try {
     const cur = JSON.parse(localStorage.getItem(LOCK_KEY) || 'null');
