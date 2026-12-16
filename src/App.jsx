@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CloudUpload, HardDriveUpload, LoaderCircle, TriangleAlert } from 'lucide-react';
 import Header, { VIEW_HASH } from './components/Header';
 import TrophyShelf from './components/TrophyShelf';
+import TestLab, { TESTLAB } from './components/TestLab';
 import Wrapped, { WrappedBanner } from './components/Wrapped';
 import NowPlaying from './components/NowPlaying';
 import GameLibrary from './components/GameLibrary';
@@ -164,6 +165,13 @@ export default function App() {
   /* ---------- Velg lagringsmåte ---------- */
   useEffect(() => {
     let alive = true;
+    // Testsiden: testdataene ligger i minnet, ingenting lagres.
+    if (TESTLAB) {
+      setBackend({ mode: 'local', canEdit: true });
+      return () => {
+        alive = false;
+      };
+    }
 
     const startSupabase = async (cfg) => {
       const client = getSupabase(cfg);
@@ -269,7 +277,7 @@ export default function App() {
   const dataJson = useMemo(() => JSON.stringify({ games, pool }), [games, pool]);
   const hasDraft = backend.mode === 'static' && backend.canEdit && remoteJson != null && dataJson !== remoteJson;
   useEffect(() => {
-    if (backend.mode === 'local') setStorageOk(saveGames(games) && savePool(pool));
+    if (backend.mode === 'local' && !TESTLAB) setStorageOk(saveGames(games) && savePool(pool));
     else if (backend.mode === 'static' && backend.canEdit) {
       if (hasDraft) setStorageOk(saveGames(games) && savePool(pool));
       else {
@@ -640,6 +648,7 @@ export default function App() {
 
   return (
     <div id="top" className="min-h-screen bg-ink-900 text-slate-100">
+      {TESTLAB && <TestLab base={EMBEDDED?.games ?? []} onApply={setGames} />}
       <Header
         view={view}
         editMode={editMode}
