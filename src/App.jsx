@@ -743,7 +743,7 @@ export default function App() {
         ) : view === 'top' ? (
           <TopList games={games} editMode={editMode} onOpen={setDetailId} />
         ) : view === 'shelf' ? (
-          <TrophyShelf games={games} onOpen={setDetailId} />
+          <TrophyShelf games={games} editMode={editMode} onOpen={setDetailId} />
         ) : view === 'mini' ? (
           <MiniGames games={games} pool={pool} editMode={editMode} onManagePool={() => setPoolAdminOpen(true)} />
         ) : (

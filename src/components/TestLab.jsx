@@ -19,7 +19,7 @@ const ACTIVE = [
   ['', 'Ingen'],
 ];
 const PLATS = [0, 1, 20];
-const NEW_NOW = 'Spillet kler siden';
+const NEW_NOW = 'Vitrineskapet';
 const LINKS = [
   ['#forside', 'Forside'],
   ['#alle-spill', 'Alle spill'],
