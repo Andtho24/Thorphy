@@ -1,14 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
-import { CalendarRange, Check, Plus, RotateCcw, Trophy, X } from 'lucide-react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { CalendarRange, Check, Grab, RotateCcw, Trophy } from 'lucide-react';
 import Cover from './Cover';
 import { pickCover } from '../lib/timeDraw';
 import { Chip, Confetti, Panel, ShareButton, Toast, isTyping, milestoneText, readNum, reduceMotion, writeNum } from './miniShared';
 
 /*
- * Tidslinja: du starter med ett spill på en tidslinje. Hvert nye cover legges
- * før, mellom eller etter spillene som allerede ligger der. Én feil, og runden
- * er over; da vises riktig plass. Plassene er nummerert, så chatten kan si
- * tallet. Lys er en belønning: tidslinja lyser sterkere jo lengre den blir.
+ * Tidslinja: du starter med ett spill på tidslinja. Dra hvert nye cover ned
+ * på linja og slipp det der det hører hjemme: før, mellom eller etter.
+ * Én feil, og runden er over; da flyr coveret til riktig plass.
+ * Alle kortene får plass på skjermen: de krymper når linja vokser, og
+ * brytes over flere rader når de ikke kan bli mindre.
+ * Lys er en belønning: linja lyser sterkere jo lengre den blir.
  */
 
 const BEST_KEY = 'thorphy.tidslinja.rekord';
@@ -43,75 +46,109 @@ function start(list) {
   };
 }
 
-function Slot({ index, active, selected, state, onPlace }) {
-  return (
-    <button
-      type="button"
-      data-tl-slot={index}
-      disabled={!active}
-      onClick={() => onPlace(index)}
-      aria-label={`Plass ${index + 1}`}
-      className={`tl-slot group relative flex w-10 shrink-0 flex-col items-center self-stretch outline-none ${
-        active ? 'cursor-pointer' : 'cursor-default'
-      }`}
-    >
-      <span
-        className={`grid h-9 w-9 place-items-center rounded-full font-display text-sm font-extrabold ring-2 transition ${
-          state === 'wrong'
-            ? 'bg-rose-500/20 text-rose-200 ring-rose-400'
-            : state === 'right'
-              ? 'bg-cyan-400 text-ink-950 ring-cyan-300'
-              : selected && active
-                ? 'scale-110 bg-cyan-400 text-ink-950 ring-cyan-300 shadow-[0_0_18px_rgba(34,211,238,.7)]'
-                : active
-                  ? 'bg-ink-950 text-cyan-200 ring-cyan-400/50 group-hover:scale-110 group-hover:bg-cyan-400 group-hover:text-ink-950 group-focus-visible:ring-cyan-300'
-                  : 'bg-ink-950 text-slate-600 ring-white/10'
-        }`}
-      >
-        {state === 'wrong' ? <X size={16} strokeWidth={3} /> : state === 'right' ? <Check size={16} strokeWidth={3} /> : active ? index + 1 : <Plus size={14} />}
-      </span>
-    </button>
-  );
+/** Så store kort som mulig, men aldri bredere enn skjermen: blir de for små, brytes linja over flere rader. */
+function sizing(width, n) {
+  const wide = width >= 560;
+  const max = wide ? 104 : 72;
+  const min = wide ? 56 : 50;
+  let gap = wide ? 16 : 10;
+  let fit = Math.floor((width - gap * (n - 1) - 4) / n);
+  if (wide && fit < 80) {
+    gap = 12;
+    fit = Math.floor((width - gap * (n - 1) - 4) / n);
+  }
+  return { cw: Math.max(min, Math.min(max, fit)), gap };
 }
 
-function Card({ entry, placed, wrong }) {
+/** Radene i tidslinja slik de ligger nå (offset-mål, så små dytt med transform ikke flytter dem). */
+function readRows(root) {
+  const rows = [];
+  root.querySelectorAll('[data-tl-idx]').forEach((el) => {
+    const i = Number(el.dataset.tlIdx);
+    const top = el.offsetTop;
+    let row = rows.find((r) => Math.abs(r.top - top) < 4);
+    if (!row) rows.push((row = { top, h: el.offsetHeight, items: [] }));
+    row.items.push({ i, l: el.offsetLeft, r: el.offsetLeft + el.offsetWidth });
+  });
+  return rows;
+}
+/** Hvor markøren skal stå for plass i (mellom kort i-1 og i). */
+function markerAt(rows, i, gap) {
+  const all = rows.flatMap((row) => row.items.map((it) => ({ ...it, row })));
+  if (!all.length) return null;
+  const after = all.find((it) => it.i === i);
+  const before = all.find((it) => it.i === i - 1);
+  if (after && before && before.row === after.row) return { i, x: (before.r + after.l) / 2, top: after.row.top };
+  if (after) return { i, x: after.l - gap / 2, top: after.row.top };
+  return { i, x: before.r + gap / 2, top: before.row.top };
+}
+
+function Card({ entry, idx, cw, nudge, placed, wrong, showTitle }) {
   return (
-    <div data-tl-id={entry.id} className={`relative w-[var(--tl-card)] shrink-0 text-center ${placed ? 'slide-in' : ''}`}>
-      <div
-        className={`overflow-hidden rounded-xl ring-2 transition ${
-          wrong ? 'shake ring-rose-400' : placed ? 'flash-right ring-cyan-400' : 'ring-white/10'
-        } shadow-[0_14px_34px_-16px_rgba(0,0,0,.95)]`}
-      >
-        <Cover cover={entry.cover} title={entry.title} eager />
+    <div
+      data-tl-idx={idx}
+      data-tl-id={entry.id}
+      className="tl-card relative shrink-0 text-center"
+      style={{ width: cw, transform: nudge ? `translateX(${nudge}px)` : undefined }}
+    >
+      <div className="tl-fly">
+        <div
+          className={`overflow-hidden rounded-lg shadow-[0_12px_28px_-14px_rgba(0,0,0,.95)] ring-2 ${
+            wrong ? 'ring-rose-400' : placed ? 'flash-right ring-cyan-400' : 'ring-white/10'
+          }`}
+        >
+          <Cover cover={entry.cover} title={entry.title} eager />
+        </div>
       </div>
-      <p className={`mt-1.5 font-display text-lg font-extrabold tabular-nums ${wrong ? 'text-rose-300' : placed ? 'text-cyan-300' : 'text-white'}`}>
+      <p
+        className={`mt-1 font-display font-extrabold tabular-nums ${cw >= 72 ? 'text-base' : 'text-sm'} ${
+          wrong ? 'text-rose-300' : placed ? 'text-cyan-300' : 'text-white'
+        }`}
+      >
         {entry.year}
       </p>
-      <p className="line-clamp-2 text-[12px] leading-tight text-slate-400">{entry.title}</p>
-      {wrong && <p className="mt-1 text-[11px] font-bold uppercase tracking-wider text-rose-300">Riktig plass</p>}
+      {showTitle && <p className="line-clamp-2 text-[11px] leading-tight text-slate-400">{entry.title}</p>}
     </div>
   );
 }
 
 export default function TimelineGame({ entries }) {
   const [s, setS] = useState(() => start(entries));
-  const [sel, setSel] = useState(1);
-  const [kb, setKb] = useState(false); // markeringen vises først når piltastene brukes
   const [best, setBest] = useState(() => readNum(BEST_KEY));
   const [toast, setToast] = useState(null);
   const [party, setParty] = useState(0);
+  const [width, setWidth] = useState(0);
+  const [drag, setDrag] = useState(null); // { x, y } mens et cover dras
+  const [target, setTarget] = useState(null); // { i, x, top } der coveret havner
   const startBest = useRef(best);
-  const scroller = useRef(null);
+  const wrapRef = useRef(null);
+  const lineRef = useRef(null);
+  const grabRef = useRef(null);
+  const dragInfo = useRef(null);
+  const flyFrom = useRef(null);
+  const floatRef = useRef(null);
+
+  // Bredden styrer kortstørrelsen.
+  useLayoutEffect(() => {
+    const el = wrapRef.current;
+    if (!el) return undefined;
+    setWidth(el.clientWidth);
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const { cw, gap } = sizing(width || 900, s.line.length);
 
   const restart = () => {
     startBest.current = best;
     setToast(null);
-    setSel(1);
+    setTarget(null);
     setS(start(entries));
   };
 
   const place = (slot) => {
     if (s.phase !== 'ask' || !s.card) return;
+    setTarget(null);
     if (validSlot(s.line, s.card.year, slot)) {
       const score = s.score + 1;
       if (score > best) {
@@ -130,11 +167,28 @@ export default function TimelineGame({ entries }) {
       setToast(null);
       const at = correctSlot(s.line, s.card.year);
       const line = [...s.line.slice(0, at), s.card, ...s.line.slice(at)];
-      // Valgt plass i den nye lista: plasser etter det innsatte kortet flytter seg én til høyre.
+      // Plassen du valgte, regnet i den nye lista (plasser etter riktig plass flytter seg én til høyre).
       const chosen = slot > at ? slot + 1 : slot;
       setS({ ...s, line, phase: 'wrong', chosen, wrongId: s.card.id, placedId: null });
     }
   };
+
+  // Coveret faller inn på linja fra der du slapp det (og flyr videre til riktig plass hvis det var feil).
+  useLayoutEffect(() => {
+    const from = flyFrom.current;
+    flyFrom.current = null;
+    const id = s.placedId || s.wrongId;
+    if (!from || !id || reduceMotion()) return;
+    const el = lineRef.current?.querySelector(`[data-tl-id="${id}"] .tl-fly`);
+    if (!el) return;
+    const to = el.getBoundingClientRect();
+    el.style.transition = 'none';
+    el.style.transformOrigin = '0 0';
+    el.style.transform = `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width})`;
+    el.getBoundingClientRect();
+    el.style.transition = `transform ${s.wrongId ? 700 : 380}ms cubic-bezier(.2,.85,.3,${s.wrongId ? 1 : 1.15})`;
+    el.style.transform = '';
+  }, [s.line, s.placedId, s.wrongId]);
 
   // Etter riktig svar: neste cover (litt lenger pause når noe feires).
   useEffect(() => {
@@ -145,7 +199,6 @@ export default function TimelineGame({ entries }) {
         setS((p) => {
           const card = drawNew(entries, new Set(p.line.map((x) => x.id)), p.recent.slice(-24));
           if (!card) return { ...p, phase: 'won', card: null };
-          setSel(Math.ceil(p.line.length / 2));
           return { ...p, card, phase: 'ask', chosen: null, n: p.n + 1, recent: [...p.recent.slice(-24), card.id] };
         });
       },
@@ -155,42 +208,72 @@ export default function TimelineGame({ entries }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.phase]);
 
-  // Hold det som skjer synlig i tidslinja (det nye kortet, eller valgt plass).
-  useEffect(() => {
-    const root = scroller.current;
-    if (!root) return;
-    const target =
-      s.phase === 'ask'
-        ? kb && root.querySelector(`[data-tl-slot="${sel}"]`)
-        : root.querySelector(`[data-tl-id="${s.placedId || s.wrongId}"]`);
-    if (!target) return;
-    const r = target.getBoundingClientRect();
+  /* ---- Dra og slipp (mus og berøring) ---- */
+  const targetAt = (px, py) => {
+    const root = lineRef.current;
+    if (!root) return null;
     const box = root.getBoundingClientRect();
-    if (r.left < box.left + 24 || r.right > box.right - 24) {
-      root.scrollTo({ left: root.scrollLeft + (r.left - box.left) - box.width / 2 + r.width / 2, behavior: reduceMotion() ? 'auto' : 'smooth' });
-    }
-  }, [s.phase, s.n, sel, kb, s.placedId, s.wrongId]);
+    if (py < box.top - 120 || py > box.bottom + 80 || px < box.left - 90 || px > box.right + 90) return null;
+    const rows = readRows(root);
+    if (!rows.length) return null;
+    const y = py - box.top;
+    const row = rows.reduce((b, r) => (Math.abs(y - (r.top + cw / 2)) < Math.abs(y - (b.top + cw / 2)) ? r : b));
+    const x = px - box.left;
+    const i = row.items[0].i + row.items.filter((it) => (it.l + it.r) / 2 < x).length;
+    return markerAt(rows, i, gap);
+  };
 
+  const onPointerDown = (e) => {
+    if (s.phase !== 'ask' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const cover = grabRef.current?.getBoundingClientRect();
+    if (!cover) return;
+    e.preventDefault();
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    dragInfo.current = {
+      fx: Math.min(1, Math.max(0, (e.clientX - cover.left) / cover.width)),
+      fy: Math.min(1, Math.max(0, (e.clientY - cover.top) / cover.height)),
+      w: cover.width,
+    };
+    document.body.classList.add('tl-dragging');
+    setDrag({ x: e.clientX, y: e.clientY });
+    setTarget(targetAt(e.clientX, e.clientY));
+  };
+  const onPointerMove = (e) => {
+    if (!dragInfo.current) return;
+    setDrag({ x: e.clientX, y: e.clientY });
+    setTarget(targetAt(e.clientX, e.clientY));
+  };
+  const endDrag = (e, drop) => {
+    if (!dragInfo.current) return;
+    const t = drop ? targetAt(e.clientX, e.clientY) : null;
+    const r = floatRef.current?.getBoundingClientRect();
+    dragInfo.current = null;
+    document.body.classList.remove('tl-dragging');
+    setDrag(null);
+    setTarget(null);
+    if (t) {
+      if (r) flyFrom.current = { left: r.left, top: r.top, width: r.width };
+      place(t.i);
+    }
+  };
+  useEffect(() => () => document.body.classList.remove('tl-dragging'), []);
+
+  // Tastatur: piltastene flytter markøren, Enter slipper coveret der.
   useEffect(() => {
     const onKey = (e) => {
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey) return;
-      const slots = s.line.length + 1;
       if (s.phase === 'ask') {
-        if (e.key === 'ArrowLeft') {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
           e.preventDefault();
-          setKb(true);
-          setSel((x) => (kb ? Math.max(0, x - 1) : x));
-        } else if (e.key === 'ArrowRight') {
+          const rows = lineRef.current ? readRows(lineRef.current) : [];
+          const cur = target ? target.i : null;
+          const next =
+            cur == null ? Math.ceil(s.line.length / 2) : Math.max(0, Math.min(s.line.length, cur + (e.key === 'ArrowLeft' ? -1 : 1)));
+          setTarget(markerAt(rows, next, gap));
+        } else if (e.key === 'Enter' && target && e.target.tagName !== 'BUTTON') {
           e.preventDefault();
-          setKb(true);
-          setSel((x) => (kb ? Math.min(slots - 1, x + 1) : x));
-        } else if (e.key === 'Enter' && kb && e.target.tagName !== 'BUTTON') {
-          e.preventDefault();
-          place(Math.min(sel, slots - 1));
-        } else if (/^[1-9]$/.test(e.key) && Number(e.key) <= slots) {
-          e.preventDefault();
-          place(Number(e.key) - 1);
-        }
+          place(target.i);
+        } else if (e.key === 'Escape') setTarget(null);
       } else if ((s.phase === 'wrong' || s.phase === 'won') && e.key === 'Enter' && e.target.tagName !== 'BUTTON') {
         e.preventDefault();
         restart();
@@ -203,10 +286,22 @@ export default function TimelineGame({ entries }) {
   const years = s.line.map((x) => x.year);
   const chain = years.length > 8 ? [...years.slice(0, 4), '…', ...years.slice(-3)] : years;
   const shareText = `Thorphy · Tidslinja\n${s.score} spill plassert riktig 🕰️ (rekord ${Math.max(best, s.score)})\n${chain.join(' ▸ ')}`;
-  // Lys er en belønning: tidslinja lyser sterkere jo lengre den blir (fullt ved 12).
+  // Lys er en belønning: linja lyser sterkere jo lengre den blir (fullt ved 12).
   const glow = Math.min(1, s.score / 12);
   const wrong = s.line.find((x) => x.id === s.wrongId);
-  const slotState = (i) => (s.phase === 'wrong' && i === s.chosen ? 'wrong' : null);
+  const nudgeFor = (i) => {
+    if (!target) return 0;
+    const d = i - target.i; // 0 = rett etter markøren, -1 = rett før
+    if (d === -1) return -Math.round(gap * 0.7);
+    if (d === 0) return Math.round(gap * 0.7);
+    if (d === -2) return -Math.round(gap * 0.25);
+    if (d === 1) return Math.round(gap * 0.25);
+    return 0;
+  };
+  const showTitle = cw >= 84;
+  const info = dragInfo.current;
+  const floatW = target ? cw : info?.w ?? cw;
+  const miss = <span key="miss" className="tl-miss" style={{ height: cw }} aria-label="Her la du det" />;
 
   return (
     <Panel>
@@ -222,20 +317,34 @@ export default function TimelineGame({ entries }) {
       </div>
 
       {/* Spillet som skal plasseres */}
-      <div className="relative mx-auto mt-6 flex min-h-[15.5rem] max-w-xl flex-col items-center text-center sm:min-h-[17.5rem]">
+      <div className="relative mx-auto mt-4 flex min-h-[11rem] max-w-xl flex-col items-center justify-center text-center sm:min-h-[12.5rem]">
         <Toast toast={toast} inside />
         {s.card && s.phase === 'ask' ? (
-          <div key={s.card.id} className="slide-in flex flex-col items-center">
-            <div className="w-36 overflow-hidden rounded-2xl shadow-[0_24px_60px_-28px_rgba(0,0,0,.95)] ring-2 ring-cyan-400/40 sm:w-44">
+          <div
+            key={s.card.id}
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={(e) => endDrag(e, true)}
+            onPointerCancel={(e) => endDrag(e, false)}
+            onLostPointerCapture={(e) => endDrag(e, false)}
+            className={`tl-grab slide-in flex select-none flex-col items-center ${drag ? 'is-lifted' : ''}`}
+            aria-label={`${s.card.title}. Dra coveret ned på tidslinja, eller bruk piltastene og Enter.`}
+          >
+            <div
+              ref={grabRef}
+              className="w-24 overflow-hidden rounded-xl shadow-[0_20px_50px_-24px_rgba(0,0,0,.95)] ring-2 ring-cyan-400/50 sm:w-28"
+            >
               <Cover cover={s.card.cover} title={s.card.title} eager />
             </div>
-            <p className="mt-3 line-clamp-2 font-display text-xl font-bold leading-snug text-white">{s.card.title}</p>
-            <p className="font-display text-3xl font-extrabold tabular-nums text-slate-600">????</p>
+            <p className="mt-2 line-clamp-2 max-w-[16rem] font-display text-lg font-bold leading-snug text-white">{s.card.title}</p>
+            <p className="flex items-center gap-1.5 text-[13px] font-semibold text-cyan-300/80">
+              <Grab size={15} /> Dra meg ned på tidslinja
+            </p>
           </div>
         ) : s.phase === 'right' ? (
-          <p className="rise my-auto font-display text-3xl font-bold text-cyan-300">Riktig plass!</p>
+          <p className="rise font-display text-3xl font-bold text-cyan-300">Riktig plass!</p>
         ) : (
-          <div className="rise my-auto flex flex-col items-center gap-4">
+          <div className="rise flex flex-col items-center gap-4">
             {s.phase === 'won' ? (
               <p className="text-[17px] text-slate-200">
                 <span className="font-display text-2xl font-bold text-cyan-300">Hele poolen er plassert!</span>
@@ -259,29 +368,50 @@ export default function TimelineGame({ entries }) {
       </div>
 
       {/* Tidslinja */}
-      <div className="tl-wrap relative mt-6" style={{ '--tg': glow }}>
-        <div ref={scroller} className="tl-scroll overflow-x-auto pb-3">
-          <div className="relative isolate mx-auto flex w-max min-w-full items-start justify-center gap-1 px-3 pt-3 sm:gap-2">
-            <span className="tl-track" aria-hidden="true" />
-            {s.line.map((entry, i) => (
-              <div key={entry.id} className="contents">
-                <Slot index={i} active={s.phase === 'ask'} selected={kb && sel === i} state={slotState(i)} onPlace={place} />
-                <Card entry={entry} placed={entry.id === s.placedId} wrong={entry.id === s.wrongId} />
-              </div>
-            ))}
-            <Slot
-              index={s.line.length}
-              active={s.phase === 'ask'}
-              selected={kb && sel === s.line.length}
-              state={slotState(s.line.length)}
-              onPlace={place}
-            />
-          </div>
+      <div ref={wrapRef} className={`tl-wrap mt-5 ${drag ? 'is-dragging' : ''}`} style={{ '--tg': glow, '--cw': `${cw}px`, '--gap': `${gap}px` }}>
+        <div
+          ref={lineRef}
+          className="relative isolate flex flex-wrap items-start justify-center pb-1 pt-2"
+          style={{ columnGap: gap, rowGap: 14 }}
+        >
+          {s.line.flatMap((entry, i) => [
+            ...(s.phase === 'wrong' && s.chosen === i ? [miss] : []),
+            <Card
+              key={entry.id}
+              entry={entry}
+              idx={i}
+              cw={cw}
+              nudge={nudgeFor(i)}
+              placed={entry.id === s.placedId}
+              wrong={entry.id === s.wrongId}
+              showTitle={showTitle}
+            />,
+          ])}
+          {s.phase === 'wrong' && s.chosen === s.line.length && miss}
+          {target && <span className="tl-marker" style={{ left: target.x, top: target.top, height: cw }} aria-hidden="true" />}
         </div>
       </div>
-      <p className="mt-3 text-center text-[13px] text-slate-500">
-        Trykk på plassen der spillet hører hjemme. Chatten kan rope ut tallet, og du kan taste 1–9 eller bruke piltastene og Enter.
+      <p className="mt-4 text-center text-[13px] text-slate-500">
+        Dra coveret ned på tidslinja og slipp det der spillet hører hjemme: før, mellom eller etter.
       </p>
+
+      {drag &&
+        info &&
+        createPortal(
+          <div
+            ref={floatRef}
+            className={`tl-float ${target ? 'is-over' : ''}`}
+            style={
+              target
+                ? { left: drag.x - floatW / 2, top: drag.y - floatW - 18, width: floatW }
+                : { left: drag.x - info.fx * floatW, top: drag.y - info.fy * floatW, width: floatW }
+            }
+            aria-hidden="true"
+          >
+            <Cover cover={s.card.cover} title={s.card.title} eager />
+          </div>,
+          document.body,
+        )}
     </Panel>
   );
 }

@@ -312,7 +312,7 @@ function AnimatedYear({ year, show, tone, animate = true }) {
   }, [year, show, animate]);
   return (
     <p
-      className={`font-display text-5xl font-extrabold tabular-nums sm:text-6xl ${
+      className={`font-display text-4xl font-extrabold tabular-nums sm:text-5xl ${
         tone === 'right' ? 'text-cyan-300' : tone === 'wrong' ? 'text-rose-300' : shown != null ? 'text-white' : 'text-slate-600'
       }`}
     >
@@ -324,7 +324,7 @@ function AnimatedYear({ year, show, tone, animate = true }) {
 /* Coveret og teksten under ligger i hver sin rad, så VS-ringen kan sentreres på coverne. */
 function VsCover({ entry, tone, fresh, side }) {
   return (
-    <div className={`w-full max-w-[260px] ${side === 'a' ? 'justify-self-end' : 'justify-self-start'} ${fresh ? 'slide-in' : ''}`}>
+    <div className={`w-full max-w-[200px] ${side === 'a' ? 'justify-self-end' : 'justify-self-start'} ${fresh ? 'slide-in' : ''}`}>
       <div
         className={`overflow-hidden rounded-2xl shadow-[0_24px_60px_-28px_rgba(0,0,0,.95)] ring-2 transition ${
           tone === 'right' ? 'flash-right ring-cyan-400' : tone === 'wrong' ? 'shake ring-rose-400' : 'ring-white/10'
@@ -338,7 +338,7 @@ function VsCover({ entry, tone, fresh, side }) {
 
 function VsInfo({ entry, show, tone, fresh, known, side }) {
   return (
-    <div className={`w-full min-w-0 max-w-[260px] self-start text-center ${side === 'a' ? 'justify-self-end' : 'justify-self-start'} ${fresh ? 'slide-in' : ''}`}>
+    <div className={`w-full min-w-0 max-w-[220px] self-start text-center ${side === 'a' ? 'justify-self-end' : 'justify-self-start'} ${fresh ? 'slide-in' : ''}`}>
       <p className="line-clamp-2 min-h-[2.6em] font-display text-lg font-bold leading-snug text-white sm:text-xl">{entry.title}</p>
       <AnimatedYear year={entry.year} show={show} tone={tone} animate={!known} />
     </div>
@@ -431,7 +431,7 @@ function HigherLower({ entries }) {
       </div>
 
       <div
-        className="relative isolate mx-auto mt-4 grid max-w-[640px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 sm:gap-x-6"
+        className="relative isolate mx-auto mt-6 grid max-w-[520px] grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:mt-10 items-center gap-x-3 gap-y-3 sm:gap-x-6"
         style={{ '--sg': glow }}
       >
         <span className="vs-aura" aria-hidden="true" />

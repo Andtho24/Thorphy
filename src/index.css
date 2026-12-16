@@ -1618,43 +1618,125 @@ body {
   top: 0;
 }
 
-/* Tidslinja */
-.tl-wrap {
-  --tl-card: 88px;
+/* Tidslinja: dra og slipp */
+.tl-card {
+  transition: transform 0.18s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-@media (min-width: 640px) {
-  .tl-wrap {
-    --tl-card: 104px;
-  }
-}
-.tl-scroll {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(34, 211, 238, 0.35) transparent;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
-}
-.tl-slot {
-  padding-top: calc(var(--tl-card) / 2 - 18px);
-}
-.tl-track {
+/* Linja går gjennom midten av coverne og fyller mellomrommene; den lyser sterkere jo lengre tidslinja er. */
+.tl-card::before {
+  content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(0.75rem + var(--tl-card) / 2 - 1px - var(--tg, 0) * 1px);
-  height: calc(2px + 2px * var(--tg, 0));
   z-index: -1;
+  top: calc(var(--cw) / 2 - 1px - var(--tg, 0) * 1px);
+  left: calc(var(--gap) / -2 - 1px);
+  right: calc(var(--gap) / -2 - 1px);
+  height: calc(2px + 2px * var(--tg, 0));
   border-radius: 9999px;
-  pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(34, 211, 238, calc(0.25 + 0.6 * var(--tg, 0))) 12%,
-    rgba(165, 243, 252, calc(0.3 + 0.7 * var(--tg, 0))) 50%,
-    rgba(34, 211, 238, calc(0.25 + 0.6 * var(--tg, 0))) 88%,
-    transparent
-  );
-  box-shadow: 0 0 calc(4px + 20px * var(--tg, 0)) rgba(34, 211, 238, calc(0.2 + 0.6 * var(--tg, 0)));
+  background: rgba(34, 211, 238, calc(0.3 + 0.6 * var(--tg, 0)));
+  box-shadow: 0 0 calc(4px + 18px * var(--tg, 0)) rgba(34, 211, 238, calc(0.25 + 0.6 * var(--tg, 0)));
   transition:
     box-shadow 0.8s ease,
     height 0.8s ease;
+}
+.tl-marker {
+  position: absolute;
+  z-index: 3;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 9999px;
+  background: #a5f3fc;
+  box-shadow:
+    0 0 0 3px rgba(34, 211, 238, 0.25),
+    0 0 22px rgba(34, 211, 238, 0.9);
+  pointer-events: none;
+  transition:
+    left 0.12s ease,
+    top 0.12s ease;
+}
+.tl-marker::before,
+.tl-marker::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 9999px;
+  background: #22d3ee;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.9);
+}
+.tl-marker::before {
+  top: -8px;
+}
+.tl-marker::after {
+  bottom: -8px;
+}
+.tl-miss {
+  position: relative;
+  width: 4px;
+  flex: none;
+  border-radius: 9999px;
+  background: #fb7185;
+  box-shadow: 0 0 14px rgba(251, 113, 133, 0.8);
+}
+.tl-miss::before {
+  content: '✕';
+  position: absolute;
+  top: -10px;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-left: -9px;
+  border-radius: 9999px;
+  background: #fb7185;
+  color: #0b0f14;
+  font-size: 11px;
+  font-weight: 800;
+}
+.tl-grab {
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition: opacity 0.15s ease;
+}
+.tl-grab.is-lifted {
+  animation: none;
+  opacity: 0.25;
+}
+body.tl-dragging,
+body.tl-dragging * {
+  cursor: grabbing !important;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.tl-float {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 12px;
+  transform: rotate(-4deg) scale(1.05);
+  box-shadow:
+    0 0 0 2px rgba(34, 211, 238, 0.7),
+    0 30px 60px -20px rgba(0, 0, 0, 0.95);
+  transition:
+    width 0.16s ease,
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
+}
+.tl-float.is-over {
+  transform: none;
+  box-shadow:
+    0 0 0 2px #a5f3fc,
+    0 0 30px rgba(34, 211, 238, 0.8);
+}
+@media (prefers-reduced-motion: reduce) {
+  .tl-card,
+  .tl-marker,
+  .tl-float {
+    transition: none;
+  }
 }
