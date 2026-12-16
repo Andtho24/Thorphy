@@ -11,6 +11,7 @@ import GameDetail from './components/GameDetail';
 import GameForm from './components/GameForm';
 import BackupModal from './components/BackupModal';
 import Footer from './components/Footer';
+import ChatSection from './components/ChatSection';
 import StatsDashboard from './components/StatsDashboard';
 import HomePreview from './components/HomePreview';
 import CompletionShow from './components/CompletionShow';
@@ -738,6 +739,7 @@ export default function App() {
             />
             <WrappedBanner games={games} onOpen={() => go('wrapped')} />
             <StatsDashboard stats={stats} />
+            <ChatSection backend={backend} editMode={editMode} />
             <HomePreview games={games} onOpen={setDetailId} onGo={(patch) => go('games', patch)} />
           </>
         ) : view === 'top' ? (

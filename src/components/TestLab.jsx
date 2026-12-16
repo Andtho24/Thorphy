@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, FlaskConical } from 'lucide-react';
+import { ChevronDown, ChevronUp, FlaskConical, MessageSquarePlus, UserPlus } from 'lucide-react';
+import { seedChat, simulate } from '../lib/chatSim';
 
 /*
  * Testsiden: en bryter øverst som bytter mellom tilstander i testdataene.
@@ -19,7 +20,8 @@ const ACTIVE = [
   ['', 'Ingen'],
 ];
 const PLATS = [0, 1, 20];
-const NEW_NOW = 'Tidslinja og nivåer i Tidsmaskinen';
+const NEW_NOW = 'Chatte-teller og Grunnleggerne (på forsiden)';
+const CHATS = ['Tom', 'Noen', 'Full'];
 const LINKS = [
   ['#forside', 'Forside'],
   ['#alle-spill', 'Alle spill'],
@@ -31,9 +33,9 @@ const LINKS = [
 const KEY = 'thorphy.testlab';
 const readOpts = () => {
   try {
-    return { plats: 20, active: 'akt-gul', open: true, ...JSON.parse(sessionStorage.getItem(KEY) || '{}') };
+    return { plats: 20, active: 'akt-gul', open: true, chat: 'Noen', ...JSON.parse(sessionStorage.getItem(KEY) || '{}') };
   } catch {
-    return { plats: 20, active: 'akt-gul', open: true };
+    return { plats: 20, active: 'akt-gul', open: true, chat: 'Noen' };
   }
 };
 
@@ -89,6 +91,8 @@ export default function TestLab({ base, onApply }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [opts.plats, opts.active]);
 
+  useEffect(() => seedChat(opts.chat), [opts.chat]);
+
   // Menylinja legger seg rett under bryteren.
   useLayoutEffect(() => {
     const el = bar.current;
@@ -128,6 +132,15 @@ export default function TestLab({ base, onApply }) {
                 ))}
               </select>
             </label>
+            <Seg label="Chatten" value={opts.chat} options={CHATS} onChange={(chat) => set({ chat })} />
+            <span className="inline-flex gap-1.5">
+              <button type="button" onClick={() => simulate()} className="inline-flex items-center gap-1 rounded-md bg-black/30 px-2 py-1 font-semibold ring-1 ring-inset ring-amber-300/25 hover:bg-white/10" title="Simuler en melding i chatten">
+                <MessageSquarePlus size={14} /> <span className="hidden sm:inline">Melding</span>
+              </button>
+              <button type="button" onClick={() => simulate({ fresh: true })} className="inline-flex items-center gap-1 rounded-md bg-black/30 px-2 py-1 font-semibold ring-1 ring-inset ring-amber-300/25 hover:bg-white/10" title="Simuler en ny chatter">
+                <UserPlus size={14} /> <span className="hidden sm:inline">Ny chatter</span>
+              </button>
+            </span>
             <span className="hidden flex-wrap items-center gap-x-3 gap-y-1 lg:inline-flex">
               <span className="text-amber-200/80">Gå til</span>
               {LINKS.map(([href, label]) => (
