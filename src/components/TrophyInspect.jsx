@@ -1,8 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, Info, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info, Sparkles, X } from 'lucide-react';
 import { coverVars, useCoverColor, useCoverSrc } from './Cover';
 import { PLATINUM_URL, PlatinumIcon } from './Platinum';
 import { usePointerLight } from './Holo';
+import PlatinumMoment from './PlatinumMoment';
 import { fmtHours, fmtMonth, fmtScore, scoreLabel, totalScore, trophyInfo } from '../lib/format';
 
 /*
@@ -33,6 +34,7 @@ export default function TrophyInspect({ list, index, origin, editMode, onIndex, 
   const swipe = useRef(null);
   const [closing, setClosing] = useState(false);
   const [dir, setDir] = useState(0);
+  const [moment, setMoment] = useState(false);
   const total = totalScore(g.ratings);
   const t = trophyInfo(g);
 
@@ -57,14 +59,14 @@ export default function TrophyInspect({ list, index, origin, editMode, onIndex, 
   }, []);
 
   const go = (step) => {
-    if (closing || list.length < 2) return;
+    if (closing || moment || list.length < 2) return;
     setDir(step);
     onIndex((index + step + list.length) % list.length);
   };
 
   // Ut: troféet flyr tilbake til plassen sin, hvis den synes på skjermen.
   const close = () => {
-    if (closing) return;
+    if (closing || moment) return;
     setClosing(true);
     const el = trophyRef.current;
     const target = document.querySelector(`[data-trophy-id="${CSS.escape(g.id)}"]`);
@@ -167,7 +169,7 @@ export default function TrophyInspect({ list, index, origin, editMode, onIndex, 
             <i style={{ '--x': '48%', '--d': '-4.8s' }} />
             <i style={{ '--x': '60%', '--d': '-7.1s' }} />
           </span>
-          <div ref={trophyRef} className="relative z-10">
+          <div ref={trophyRef} className={`relative z-10 transition-opacity duration-200 ${moment ? 'opacity-0' : ''}`}>
             <div key={g.id} className="inspect-swap" style={{ '--dir': dir }}>
               <div className="trophy-tilt">
                 <div className="inspect-sway relative">
@@ -206,6 +208,9 @@ export default function TrophyInspect({ list, index, origin, editMode, onIndex, 
             editMode && <p className="mt-6 text-[14px] text-slate-500">Tips: skriv historien bak i notatet på spillet, så vises den her.</p>
           )}
           <div className="mt-7 flex flex-wrap gap-3">
+            <button type="button" onClick={() => setMoment(true)} className="btn-primary">
+              <Sparkles size={17} /> Spill av Platinum-øyeblikket
+            </button>
             <button type="button" onClick={() => onDetail(g.id)} className="btn-ghost">
               <Info size={17} /> Se spillet
             </button>
@@ -237,6 +242,17 @@ export default function TrophyInspect({ list, index, origin, editMode, onIndex, 
           </button>
           <span className="absolute right-5 hidden text-[13px] text-slate-500 lg:block">Piltastene blar · Esc lukker</span>
         </div>
+      )}
+      {moment && (
+        <PlatinumMoment
+          title={g.title}
+          trophies={t?.total}
+          getTarget={() => trophyRef.current}
+          onDone={() => {
+            setMoment(false);
+            closeRef.current?.focus({ preventScroll: true });
+          }}
+        />
       )}
     </div>
   );
