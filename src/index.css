@@ -1529,3 +1529,132 @@ body {
     animation: none;
   }
 }
+
+/* ---------- Tidsmaskinen og Tidslinja: lys som belønning ---------- */
+.vs-aura {
+  position: absolute;
+  inset: -18% -8%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(22% 30% at 50% 40%, rgba(165, 243, 252, calc(0.22 * var(--sg, 0))), transparent 70%),
+    radial-gradient(55% 60% at 50% 42%, rgba(34, 211, 238, calc(0.4 * var(--sg, 0))), transparent 72%);
+  transition: background 0.8s ease;
+}
+.vs-ring {
+  box-shadow:
+    0 0 calc(18px + 60px * var(--sg, 0)) rgba(34, 211, 238, calc(0.35 + 0.55 * var(--sg, 0))),
+    0 0 0 calc(6px * var(--sg, 0)) rgba(34, 211, 238, calc(0.18 * var(--sg, 0))),
+    inset 0 0 calc(12px * var(--sg, 0)) rgba(34, 211, 238, 0.6);
+  transition: box-shadow 0.8s ease;
+}
+.vs-burst {
+  animation: vsBurst 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes vsBurst {
+  30% {
+    transform: scale(1.3);
+    box-shadow:
+      0 0 80px rgba(165, 243, 252, 0.95),
+      0 0 0 10px rgba(34, 211, 238, 0.25);
+  }
+}
+.ms-toast {
+  position: absolute;
+  bottom: calc(100% + 12px);
+  left: 50%;
+  z-index: 5;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  text-align: center;
+  padding: 0.45rem 0.9rem;
+  border-radius: 9999px;
+  background: rgba(8, 47, 61, 0.92);
+  box-shadow:
+    0 0 0 1px rgba(34, 211, 238, 0.5),
+    0 10px 30px -10px rgba(34, 211, 238, 0.6);
+  pointer-events: none;
+  animation: msToast 2.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes msToast {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 10px) scale(0.85);
+  }
+  12% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.04);
+  }
+  20% {
+    transform: translate(-50%, 0) scale(1);
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -6px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vs-burst {
+    animation: none;
+  }
+  .ms-toast {
+    animation-name: msToastCalm;
+  }
+  @keyframes msToastCalm {
+    0%,
+    85% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}
+.ms-toast-in {
+  bottom: auto;
+  top: 0;
+}
+
+/* Tidslinja */
+.tl-wrap {
+  --tl-card: 88px;
+}
+@media (min-width: 640px) {
+  .tl-wrap {
+    --tl-card: 104px;
+  }
+}
+.tl-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(34, 211, 238, 0.35) transparent;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 18px, #000 calc(100% - 18px), transparent);
+}
+.tl-slot {
+  padding-top: calc(var(--tl-card) / 2 - 18px);
+}
+.tl-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(0.75rem + var(--tl-card) / 2 - 1px - var(--tg, 0) * 1px);
+  height: calc(2px + 2px * var(--tg, 0));
+  z-index: -1;
+  border-radius: 9999px;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(34, 211, 238, calc(0.25 + 0.6 * var(--tg, 0))) 12%,
+    rgba(165, 243, 252, calc(0.3 + 0.7 * var(--tg, 0))) 50%,
+    rgba(34, 211, 238, calc(0.25 + 0.6 * var(--tg, 0))) 88%,
+    transparent
+  );
+  box-shadow: 0 0 calc(4px + 20px * var(--tg, 0)) rgba(34, 211, 238, calc(0.2 + 0.6 * var(--tg, 0)));
+  transition:
+    box-shadow 0.8s ease,
+    height 0.8s ease;
+}

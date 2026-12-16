@@ -123,3 +123,24 @@ export function Panel({ children, className = '' }) {
   );
 }
 
+
+/** Tekst ved milepæler i en rekke: 5, 10, 15, 20 og så hver femte. */
+export function milestoneText(n) {
+  if (n < 5 || n % 5) return null;
+  if (n === 5) return '5 på rad!';
+  if (n === 10) return '10 på rad – brennhet!';
+  if (n === 15) return '15 på rad – legendarisk!';
+  if (n === 20) return '20 på rad – tidsherre!';
+  return `${n} på rad!`;
+}
+
+/** Kort feiringsmelding som spretter frem (milepæl, nytt nivå, ny rekord). */
+export function Toast({ toast, inside = false }) {
+  if (!toast) return null;
+  return (
+    <span key={toast.id} className={`ms-toast ${inside ? 'ms-toast-in' : ''}`} role="status">
+      <span className="block font-display text-lg font-extrabold text-white sm:text-xl">{toast.text}</span>
+      {toast.sub && <span className="block text-[13px] font-semibold text-cyan-200">{toast.sub}</span>}
+    </span>
+  );
+}
