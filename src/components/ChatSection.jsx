@@ -47,14 +47,14 @@ function Name({ c, className = '' }) {
 function FounderSlot({ no, c }) {
   if (!c)
     return (
-      <div className="flex min-h-[3.75rem] items-center gap-2.5 rounded-xl border border-dashed border-white/10 px-2.5 py-2 sm:gap-3 sm:px-3">
+      <div className="flex min-h-[3.75rem] items-center gap-2.5 rounded-xl border border-dashed lg:min-h-[3rem] lg:flex-1 border-white/10 px-2.5 py-2 sm:gap-3 sm:px-3">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white/[0.04] font-display text-sm font-bold text-slate-600">{no}</span>
         <span className="text-sm text-slate-500">Ledig plass</span>
       </div>
     );
   const hidden = c.hidden;
   return (
-    <div className="founder-slot relative flex min-h-[3.75rem] items-center gap-2.5 overflow-hidden rounded-xl px-2.5 py-2 sm:gap-3 sm:px-3">
+    <div className="founder-slot relative flex min-h-[3.75rem] items-center lg:min-h-[3rem] lg:flex-1 gap-2.5 overflow-hidden rounded-xl px-2.5 py-2 sm:gap-3 sm:px-3">
       <span className="founder-badge grid h-8 w-8 shrink-0 place-items-center rounded-full font-display text-sm font-extrabold text-ink-950">{no}</span>
       <span className="min-w-0">
         {hidden ? <span className="block truncate font-semibold text-slate-400">Anonym grunnlegger</span> : <Name c={c} className="block" />}
@@ -74,7 +74,7 @@ function Row({ r, rank, max }) {
   const pts = points(r);
   const top = rank === 1;
   return (
-    <li className={`relative flex items-center gap-3 rounded-xl px-3 py-2 ${top ? 'chat-top' : 'odd:bg-white/[0.025]'}`}>
+    <li className={`relative flex flex-1 items-center gap-3 rounded-xl px-3 py-2 ${top ? 'chat-top' : 'odd:bg-white/[0.025]'}`}>
       <span className={`w-6 shrink-0 text-center font-display text-lg font-extrabold tabular-nums ${MEDAL[rank - 1] || 'text-slate-500'}`}>
         {top ? <Crown size={18} className="mx-auto" aria-label="1" /> : rank}
       </span>
@@ -255,7 +255,7 @@ export default function ChatSection({ backend, editMode }) {
 
       <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
         {/* Grunnleggerne */}
-        <div className="rounded-2xl bg-ink-800/60 p-5 ring-1 ring-inset ring-white/[0.07] sm:p-6">
+        <div className="flex flex-col rounded-2xl bg-ink-800/60 p-5 ring-1 ring-inset ring-white/[0.07] sm:p-6">
           <div className="flex items-center justify-between gap-3">
             <h3 className="flex items-center gap-2 font-display text-xl font-bold text-white">
               <Gem size={19} className="text-cyan-300" /> Grunnleggerne
@@ -269,7 +269,7 @@ export default function ChatSection({ backend, editMode }) {
               ? `De ti første som skriver i chatten, får plassen for alltid. ${free === 1 ? 'Én plass' : `${free} plasser`} er ledig!`
               : 'De ti første som skrev i chatten. Plassen er deres for alltid.'}
           </p>
-          <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="mt-4 grid grid-cols-2 gap-2 lg:flex lg:flex-1 lg:flex-col">
             {Array.from({ length: FOUNDERS }, (_, i) => (
               <FounderSlot key={i} no={i + 1} c={founders.get(i + 1)} />
             ))}
@@ -277,7 +277,7 @@ export default function ChatSection({ backend, editMode }) {
         </div>
 
         {/* Topplista */}
-        <div className="rounded-2xl bg-ink-800/60 p-5 ring-1 ring-inset ring-white/[0.07] sm:p-6">
+        <div className="flex flex-col rounded-2xl bg-ink-800/60 p-5 ring-1 ring-inset ring-white/[0.07] sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="flex items-center gap-2 font-display text-xl font-bold text-white">
               <Users size={19} className="text-cyan-300" /> Mest aktive
@@ -300,19 +300,28 @@ export default function ChatSection({ backend, editMode }) {
               ))}
             </span>
           </div>
-          {rows.length ? (
-            <ol className="mt-4 space-y-1">
-              {rows.map((r, i) => (
-                <Row key={r.user_id} r={r} rank={i + 1} max={max} />
-              ))}
-            </ol>
-          ) : (
-            <div className="mt-6 flex flex-col items-center gap-2 py-8 text-center text-slate-400">
-              <MessageSquare size={28} className="text-slate-600" />
-              <p>{data.state === 'laster' ? 'Henter chatten …' : period === 'month' ? 'Ingen har chattet ennå denne måneden.' : 'Ingen har chattet ennå.'}</p>
-              {data.state !== 'laster' && <p className="text-sm text-slate-500">Skriv i chatten på Twitch, så havner du her.</p>}
-            </div>
+          {!rows.length && (
+            <p className="mt-3 flex items-center gap-2 text-sm text-slate-400">
+              <MessageSquare size={16} className="shrink-0 text-slate-500" />
+              {data.state === 'laster'
+                ? 'Henter chatten …'
+                : `${period === 'month' ? 'Ingen har chattet ennå denne måneden.' : 'Ingen har chattet ennå.'} Skriv i chatten på Twitch, så havner du her.`}
+            </p>
           )}
+          <ol className="mt-4 flex flex-1 flex-col gap-1">
+            {rows.map((r, i) => (
+              <Row key={r.user_id} r={r} rank={i + 1} max={max} />
+            ))}
+            {Array.from({ length: 10 - rows.length }, (_, i) => (
+              <li
+                key={`ledig-${i}`}
+                className="flex min-h-[3.6rem] flex-1 items-center gap-3 rounded-xl border border-dashed border-white/[0.07] px-3 text-sm text-slate-600"
+              >
+                <span className="w-6 shrink-0 text-center font-display text-lg font-bold tabular-nums">{rows.length + i + 1}</span>
+                Ledig plass
+              </li>
+            ))}
+          </ol>
           <p className="mt-4 text-[12px] leading-relaxed text-slate-500">
             Poeng: 1 for hvert minutt du er aktiv i chatten, og {DAY_POINTS} for hver stream du er med på. Vil du ikke vises her? Skriv{' '}
             <code className="rounded bg-white/5 px-1 text-slate-300">!skjulmeg</code> i chatten (og{' '}
