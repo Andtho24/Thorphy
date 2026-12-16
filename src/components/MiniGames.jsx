@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
-  ArrowUpDown,
+  ArrowLeft,
+  ArrowRight,
+  History,
   Brain,
   CalendarDays,
   Check,
@@ -271,7 +271,7 @@ function Quiz() {
   );
 }
 
-/* ---------- 2. Høyere eller lavere ---------- */
+/* ---------- 2. Tidsmaskinen (kom spillet ut før eller etter?) ---------- */
 const BEST_KEY = 'thorphy.hoyereLavere.rekord';
 
 function draw(list, excludeYear, recent) {
@@ -338,10 +338,12 @@ function VsCard({ entry, show, tone, fresh, known }) {
   );
 }
 
+const TIME_BTN =
+  'inline-flex h-16 items-center justify-center gap-2.5 rounded-2xl bg-white/[0.05] font-display text-xl font-bold text-white ring-1 ring-inset ring-white/15 transition hover:-translate-y-0.5 hover:bg-cyan-400/15 hover:ring-cyan-400/60 active:translate-y-0';
+
 function HigherLower({ entries }) {
   const [s, setS] = useState(() => freshRound(entries));
   const [best, setBest] = useState(() => readNum(BEST_KEY));
-  const withCover = entries.filter((e) => e.cover).length;
 
   const guess = (later) => {
     if (s.phase !== 'ask') return;
@@ -386,26 +388,16 @@ function HigherLower({ entries }) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const shareText = `Thorphy · Høyere eller lavere\nRekke på ${s.streak}${s.streak >= 5 ? ' 🔥' : ''} (rekord ${Math.max(best, s.streak)})`;
+  const shareText = `Thorphy · Tidsmaskinen\nRekke på ${s.streak}${s.streak >= 5 ? ' 🔥' : ''} (rekord ${Math.max(best, s.streak)})`;
 
   return (
     <Panel>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-sm font-semibold text-cyan-300">
-          <ArrowUpDown size={16} /> Utgivelsesår · {entries.length} spill i poolen
-          <span className="hidden font-normal text-slate-500 sm:inline">({withCover} med bilde)</span>
-        </span>
-        <span className="flex flex-wrap gap-2">
-          <Chip icon={Flame} label="Rekke" value={s.streak} accent />
-          <Chip icon={Trophy} label="Rekord" value={best} />
-        </span>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Chip icon={Flame} label="Rekke" value={s.streak} accent />
+        <Chip icon={Trophy} label="Rekord" value={best} />
       </div>
 
-      <h2 className="mt-5 font-display text-[clamp(1.35rem,3vw,2rem)] font-bold leading-tight text-white">
-        Kom «{s.b.title}» ut tidligere eller senere enn «{s.a.title}»?
-      </h2>
-
-      <div className="relative mx-auto mt-7 grid max-w-[600px] grid-cols-2 gap-5 sm:gap-14">
+      <div className="relative mx-auto mt-4 grid max-w-[600px] grid-cols-2 gap-5 sm:gap-14">
         <VsCard key={`a-${s.a.id}-${s.n}`} entry={s.a} show known fresh={s.n > 0} />
         <VsCard key={`b-${s.b.id}-${s.n}`} entry={s.b} show={s.phase !== 'ask'} tone={s.phase === 'ask' ? null : s.phase} fresh />
         <span
@@ -419,11 +411,11 @@ function HigherLower({ entries }) {
       <div className="mt-7" aria-live="polite">
         {s.phase === 'ask' && (
           <div className="mx-auto grid max-w-[520px] grid-cols-2 gap-3 sm:gap-5">
-            <button type="button" onClick={() => guess(false)} className="btn-ghost h-14 text-lg hover:ring-cyan-400/50">
-              <ArrowDown size={20} /> Tidligere
+            <button type="button" onClick={() => guess(false)} className={TIME_BTN}>
+              <ArrowLeft size={22} /> Tidligere
             </button>
-            <button type="button" onClick={() => guess(true)} className="btn-primary h-14 text-lg">
-              <ArrowUp size={20} /> Senere
+            <button type="button" onClick={() => guess(true)} className={TIME_BTN}>
+              Senere <ArrowRight size={22} />
             </button>
           </div>
         )}
@@ -443,7 +435,6 @@ function HigherLower({ entries }) {
           </div>
         )}
       </div>
-      <p className="mt-6 text-center text-[13px] text-slate-500">Chatten stemmer med «tidligere» eller «senere». Piltastene ← og → fungerer også.</p>
     </Panel>
   );
 }
@@ -612,7 +603,7 @@ const GAMES = [
   { id: 'quiz', label: 'Dagens spillquiz', sub: '7 spørsmål, alltid med norsk spillhistorie', icon: Brain, badge: 'Daglig' },
   { id: 'cover', label: 'Gjett coveret', sub: 'Coveret zoomer ut steg for steg', icon: ZoomOut, badge: 'Nytt' },
   { id: 'emoji', label: 'Emoji-gåten', sub: 'Hvilket spill skjuler seg i emojiene?', icon: Smile, badge: 'Nytt' },
-  { id: 'hl', label: 'Høyere eller lavere', sub: 'Hvilket spill kom ut først?', icon: ArrowUpDown },
+  { id: 'hl', label: 'Tidsmaskinen', sub: 'Kom spillet ut før eller etter?', icon: History },
   { id: 'blind', label: 'Blind rangering', sub: 'Rangér fem ting uten å se resten', icon: ListOrdered, badge: 'Daglig' },
 ];
 const PREF_KEY = 'thorphy.minispill';
@@ -635,6 +626,8 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
     }
   };
   const entries = useMemo(() => buildHLPool(games, pool), [games, pool]);
+  // Tvetydige titler (nyinnspillinger og omstarter) er bare med i Tidsmaskinen når de har bilde.
+  const timeEntries = useMemo(() => entries.filter((e) => e.cover || !e.needsCover), [entries]);
   const poolKey = useMemo(() => entries.map((e) => `${e.id}:${e.cover ? 1 : 0}`).join('|'), [entries]);
 
   return (
@@ -716,7 +709,7 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
           {active === 'quiz' && <Quiz />}
           {active === 'cover' && <CoverGuess games={games} pool={pool} editMode={editMode} onManagePool={onManagePool} />}
           {active === 'emoji' && <EmojiRiddle />}
-          {active === 'hl' && <HigherLower key={poolKey} entries={entries} />}
+          {active === 'hl' && <HigherLower key={poolKey} entries={timeEntries} />}
           {active === 'blind' && <BlindRank games={games} entries={entries} />}
         </div>
       </div>

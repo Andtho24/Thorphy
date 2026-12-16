@@ -91,10 +91,13 @@ export function clearLocalGames() {
   }
 }
 
-/* ---------- Spillpool til Høyere eller lavere ---------- */
+/* ---------- Spillpool til Tidsmaskinen, Gjett coveret og Spillklassikere ---------- */
 const POOL_KEY = 'thorsno.spillogg.pool.v1';
 
-/** Et ekstra spill i poolen: { id, title, year, cover } */
+/** Markør for spill som er fjernet fra poolen (lagres i cover_url i Supabase, så tabellen trenger ingen ny kolonne). */
+export const POOL_HIDDEN = 'skjult';
+
+/** Et ekstra spill i poolen: { id, title, year, cover, hidden? } */
 export function normalizePoolItem(p) {
   if (!p || typeof p !== 'object') return null;
   const title = String(p.title ?? p.t ?? '').trim();
@@ -102,7 +105,11 @@ export function normalizePoolItem(p) {
   if (!title || year == null) return null;
   // Supabase-tabellen bruker uuid som id, så andre id-er byttes ut. Ingenting annet peker på dem.
   const id = UUID_RE.test(String(p.id || '')) ? String(p.id) : uid();
-  return { id, title, year: Math.round(year), cover: typeof p.cover === 'string' ? p.cover.trim() : '' };
+  const cover = typeof p.cover === 'string' ? p.cover.trim() : '';
+  const hidden = p.hidden === true || cover === POOL_HIDDEN;
+  const item = { id, title, year: Math.round(year), cover: hidden ? '' : cover };
+  if (hidden) item.hidden = true;
+  return item;
 }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const normalizePool = (list) => (Array.isArray(list) ? list.map(normalizePoolItem).filter(Boolean) : []);

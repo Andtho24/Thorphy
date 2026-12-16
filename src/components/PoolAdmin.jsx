@@ -1,14 +1,14 @@
 import { useMemo, useState } from 'react';
-import { ImageOff, ImageUp, Plus, Search, Trash2 } from 'lucide-react';
+import { ImageOff, ImageUp, Plus, Search, Trash2, Undo2 } from 'lucide-react';
 import Cover from './Cover';
 import { Modal } from './ui';
-import { buildHLPool, titleKey } from '../lib/pool';
+import { baseKeys, buildHLPool, cleanTitle, titleKey } from '../lib/pool';
 import { processImageFile } from '../lib/storage';
 import { uid } from '../lib/format';
 
 const SOURCE_LABEL = { builtin: 'Standard', pool: 'Lagt til av deg', games: 'Fra loggen' };
 
-/** «Administrer spillpool»: bilder til spill som mangler det, og nye spill til Høyere eller lavere. */
+/** «Administrer spillpool»: bilder, nye spill og fjerning av spill i Tidsmaskinen, Gjett coveret og Spillklassikere. */
 export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
   const [items, setItems] = useState(pool);
   const [pending, setPending] = useState({});
@@ -19,16 +19,24 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
   const [newImg, setNewImg] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [stashed, setStashed] = useState({}); // fjernet i denne økta: markør-id → det som lå der før
 
   const entries = useMemo(() => {
     const list = buildHLPool(games, items).map((e) => ({ ...e, shown: pending[e.id]?.dataUrl || e.cover }));
     return list.sort((a, b) => a.title.localeCompare(b.title, 'nb'));
   }, [games, items, pending]);
 
+  const base = useMemo(() => baseKeys(games), [games]);
+  const removed = useMemo(
+    () => items.filter((x) => x.hidden).sort((a, b) => cleanTitle(a.title).localeCompare(cleanTitle(b.title), 'nb')),
+    [items],
+  );
   const missing = entries.filter((e) => !e.shown);
   const fromGames = entries.filter((e) => e.source === 'games').length;
   const needle = query.trim().toLocaleLowerCase('nb');
-  const shownList = (tab === 'missing' ? missing : entries).filter((e) => !needle || e.title.toLocaleLowerCase('nb').includes(needle));
+  const match = (t) => !needle || cleanTitle(t).toLocaleLowerCase('nb').includes(needle);
+  const shownList = (tab === 'missing' ? missing : entries).filter((e) => match(e.title));
+  const removedList = removed;
   const changes = Object.keys(pending).length + (JSON.stringify(items) !== JSON.stringify(pool) ? 1 : 0);
 
   const readImage = async (file) => {
@@ -54,12 +62,30 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
     }
   };
 
+  /**
+   * Fjerner et spill fra poolen. Spill du har lagt til selv, slettes. Spill fra standardlista
+   * eller loggen får en markør, så de holder seg borte (spillet i loggen blir der det er).
+   */
   const remove = (entry) => {
-    setItems((list) => list.filter((x) => x.id !== entry.id));
+    const k = titleKey(entry.title);
     setPending((p) => {
       const { [entry.id]: _drop, ...rest } = p;
       return rest;
     });
+    const before = items.filter((x) => titleKey(x.title) === k);
+    const rest = items.filter((x) => titleKey(x.title) !== k);
+    if (entry.source === 'pool' && !base.has(k)) {
+      setItems(rest);
+      return;
+    }
+    const id = entry.source === 'pool' ? entry.id : uid();
+    setStashed((m) => ({ ...m, [id]: before }));
+    setItems([...rest, { id, title: entry.title, year: entry.year, cover: '', hidden: true }]);
+  };
+  /** Legger spillet tilbake. Ble det fjernet i denne økta, kommer det tilbake akkurat som det var, med bilde. */
+  const restore = (item) => {
+    setItems((list) => [...list.filter((x) => x.id !== item.id), ...(stashed[item.id] || [])]);
+    setStashed(({ [item.id]: _drop, ...m }) => m);
   };
 
   const add = () => {
@@ -70,7 +96,8 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
     if (!Number.isInteger(year) || year < 1950 || year > 2100) return setError('Skriv inn et utgivelsesår mellom 1950 og 2100.');
     if (entries.some((e) => titleKey(e.title) === titleKey(title))) return setError(`«${title}» finnes allerede i poolen.`);
     const id = uid();
-    setItems((list) => [...list, { id, title, year, cover: '' }]);
+    // Var tittelen fjernet tidligere, tas markøren bort, så spillet kommer tilbake med de nye opplysningene.
+    setItems((list) => [...list.filter((x) => !(x.hidden && titleKey(x.title) === titleKey(title))), { id, title, year, cover: '' }]);
     if (newImg) setPending((p) => ({ ...p, [id]: newImg }));
     setNewTitle('');
     setNewYear('');
@@ -93,6 +120,7 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
   const tabs = [
     ['missing', `Mangler bilde (${missing.length})`],
     ['all', `Alle (${entries.length})`],
+    ['removed', `Fjernet (${removed.length})`],
     ['add', 'Legg til spill'],
   ];
 
@@ -103,7 +131,7 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
           Administrer spillpool
         </h2>
         <p className="mt-1 text-[15px] text-slate-400">
-          Spillene i «Høyere eller lavere». Spill fra loggen din med bilde og utgivelsesår blir med automatisk.
+          Spillene i Tidsmaskinen, Gjett coveret og Spillklassikere. Spill fra loggen din med bilde og utgivelsesår blir med automatisk.
         </p>
         <p className="mt-3 text-sm text-slate-300">
           <b className="font-display tabular-nums text-white">{entries.length}</b> spill ·{' '}
@@ -179,6 +207,26 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
             </button>
           </div>
         </div>
+      ) : tab === 'removed' ? (
+        <div className="px-5 py-4 sm:px-7">
+          {removedList.length === 0 ? (
+            <p className="py-10 text-center text-slate-400">{removed.length === 0 ? 'Du har ikke fjernet noen spill.' : 'Ingen treff.'}</p>
+          ) : (
+            <ul className="max-h-[46vh] space-y-1.5 overflow-y-auto pr-1">
+              {removedList.map((x) => (
+                <li key={x.id} className="flex items-center gap-3 rounded-xl bg-white/[0.03] p-2 ring-1 ring-inset ring-white/[0.05]">
+                  <span className="min-w-0 flex-1 pl-1">
+                    <span className="block truncate font-semibold text-slate-300">{cleanTitle(x.title)}</span>
+                    <span className="block text-[13px] text-slate-500">{x.year} · Fjernet fra poolen</span>
+                  </span>
+                  <button type="button" onClick={() => restore(x)} className="btn-ghost h-10 px-3 text-sm">
+                    <Undo2 size={15} /> Legg tilbake
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       ) : (
         <div className="px-5 py-4 sm:px-7">
           <div className="relative">
@@ -228,16 +276,15 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
                   ) : (
                     <span className="px-2 text-[13px] text-slate-500">Endres i loggen</span>
                   )}
-                  {e.source === 'pool' && (
-                    <button
-                      type="button"
-                      onClick={() => remove(e)}
-                      aria-label={`Fjern ${e.title} fra poolen`}
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-white/5 hover:text-rose-200"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => remove(e)}
+                    aria-label={`Fjern ${e.title} fra poolen`}
+                    title={e.source === 'games' ? 'Fjern fra poolen. Spillet blir i loggen.' : 'Fjern fra poolen'}
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-white/5 hover:text-rose-200"
+                  >
+                    <Trash2 size={16} />
+                  </button>
                 </li>
               ))}
             </ul>
