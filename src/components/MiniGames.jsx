@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import Cover from './Cover';
 import { BLIND_SETS, NORSK, QUIZ, RELEASES } from '../lib/minigames';
-import { buildHLPool, titleKey } from '../lib/pool';
+import { buildHLPool, poolKey, titleKey } from '../lib/pool';
 import { hashStr } from '../lib/covers';
 import { CoverGuess, EmojiRiddle } from './GuessGames';
 import {
@@ -442,12 +442,12 @@ function HigherLower({ entries }) {
 /* ---------- 3. Blind rangering ---------- */
 /** Elementene i en runde. Cover slås opp når de vises, så nye bilder i spillpoolen dukker opp med en gang. */
 function setItems(set, games, entries, rnd) {
-  if (set.fromReleases) return shuffle(entries, rnd).slice(0, 5).map((e) => ({ label: e.title, title: e.title }));
+  if (set.fromReleases) return shuffle(entries, rnd).slice(0, 5).map((e) => ({ label: e.title, title: e.title, ckey: poolKey(e.title, e.year) }));
   if (set.fromLog) {
     const real = games.filter((g) => !g.sample);
     return shuffle(real, rnd)
       .slice(0, 5)
-      .map((g) => ({ label: g.title, title: g.title }));
+      .map((g) => ({ label: g.title, title: g.title, ckey: `game:${g.id}` }));
   }
   return shuffle(set.items, rnd)
     .slice(0, 5)
@@ -459,11 +459,20 @@ function BlindRank({ games, entries }) {
   // Tittel → cover: spillene i loggen først, så spillpoolen og loggens ekte cover (de vinner).
   const coverMap = useMemo(() => {
     const m = new Map();
-    for (const g of games) if (!g.sample && g.cover) m.set(titleKey(g.title), g.cover);
-    for (const e of entries) if (e.cover) m.set(titleKey(e.title), e.cover);
+    for (const g of games) {
+      if (g.sample || !g.cover) continue;
+      m.set(`game:${g.id}`, g.cover);
+      m.set(titleKey(g.title), g.cover);
+    }
+    for (const e of entries) {
+      if (!e.cover) continue;
+      m.set(poolKey(e.title, e.year), e.cover);
+      m.set(titleKey(e.title), e.cover);
+    }
     return m;
   }, [games, entries]);
-  const coverOf = (item) => coverMap.get(titleKey(item.title)) ?? '';
+  // Coveret til akkurat dette spillet (tittel og år), ellers et cover med samme tittel.
+  const coverOf = (item) => (item.ckey && coverMap.get(item.ckey)) || coverMap.get(titleKey(item.title)) || '';
   const makeRound = (kind, setId) => {
     const seed = kind === 'daily' ? `blind-${todayKey()}` : `blind-${Date.now()}`;
     const rnd = rng(hashStr(seed));
@@ -628,7 +637,7 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
   const entries = useMemo(() => buildHLPool(games, pool), [games, pool]);
   // Tvetydige titler (nyinnspillinger og omstarter) er bare med i Tidsmaskinen når de har bilde.
   const timeEntries = useMemo(() => entries.filter((e) => e.cover || !e.needsCover), [entries]);
-  const poolKey = useMemo(() => entries.map((e) => `${e.id}:${e.cover ? 1 : 0}`).join('|'), [entries]);
+  const hlKey = useMemo(() => entries.map((e) => `${e.id}:${e.cover ? 1 : 0}`).join("|"), [entries]);
 
   return (
     <section aria-labelledby="mini-title">
@@ -709,7 +718,7 @@ export default function MiniGames({ games = [], pool = [], editMode, onManagePoo
           {active === 'quiz' && <Quiz />}
           {active === 'cover' && <CoverGuess games={games} pool={pool} editMode={editMode} onManagePool={onManagePool} />}
           {active === 'emoji' && <EmojiRiddle />}
-          {active === 'hl' && <HigherLower key={poolKey} entries={timeEntries} />}
+          {active === 'hl' && <HigherLower key={hlKey} entries={timeEntries} />}
           {active === 'blind' && <BlindRank games={games} entries={entries} />}
         </div>
       </div>
