@@ -2,12 +2,19 @@ import { useMemo, useState } from 'react';
 import { CalendarDays, ListOrdered, Monitor } from 'lucide-react';
 import Cover from './Cover';
 import { PlatinumIcon } from './Platinum';
+import { HoloLayers, HoloThumb, metalFor, usePointerLight } from './Holo';
 import { SelectBox } from './ui';
 import { platformInfo } from '../lib/constants';
 import { fmtHours, fmtMonth, fmtScore, scoreLabel } from '../lib/format';
 import { rankGames, rankOf } from '../lib/stats';
 
 const PEDESTAL = ['h-28', 'h-20', 'h-14'];
+/* Gull, sølv og bronse etter plassering (delt plass gir samme metall). */
+const METAL = {
+  gold: { text: 'text-amber-200', ring: 'ring-amber-300/45', pedestal: 'from-amber-300/35 to-amber-300/[0.04] text-amber-100' },
+  silver: { text: 'text-slate-100', ring: 'ring-slate-200/35', pedestal: 'from-slate-200/30 to-slate-200/[0.03] text-slate-100' },
+  bronze: { text: 'text-orange-200', ring: 'ring-orange-300/35', pedestal: 'from-orange-400/30 to-orange-400/[0.04] text-orange-100' },
+};
 const ORDER = ['sm:order-2', 'sm:order-1', 'sm:order-3'];
 
 const metaOf = (g) =>
@@ -18,33 +25,37 @@ const metaOf = (g) =>
 const placeText = (e) => (e.tied ? `Delt ${e.rank}. plass` : `${e.rank}. plass`);
 
 function PodiumCard({ e, place, onOpen }) {
+  const metal = metalFor(e.rank) || 'bronze';
+  const m = METAL[metal];
+  const light = usePointerLight();
   return (
     <div className={`flex flex-col ${ORDER[place]}`}>
       <button
         type="button"
         onClick={() => onOpen(e.g.id)}
-        className={`group flex w-full items-center gap-4 rounded-2xl bg-ink-850 p-3 text-left ring-1 ring-inset transition hover:ring-cyan-400/60 sm:flex-col sm:items-stretch sm:rounded-b-none sm:p-4 ${
-          place === 0 ? 'ring-cyan-400/40' : 'ring-white/[0.07]'
-        }`}
+        {...light}
+        className={`holo group relative flex w-full items-center gap-4 overflow-hidden rounded-2xl bg-ink-850 p-3 text-left ring-1 ring-inset transition sm:flex-col sm:items-stretch sm:rounded-b-none sm:p-4 ${m.ring}`}
       >
-        <span className="relative block w-20 shrink-0 sm:w-full">
-          <Cover cover={e.g.cover} title={e.g.title} className="rounded-xl ring-1 ring-white/10" />
+        <HoloLayers variant={metal} metal seed={`${e.g.id}-${metal}`} />
+        <span className="relative block w-20 shrink-0 overflow-hidden rounded-xl ring-1 ring-white/10 sm:w-full">
+          <Cover cover={e.g.cover} title={e.g.title} />
+          {e.g.platinum && <HoloLayers seed={e.g.id} />}
           {e.g.platinum && <PlatinumIcon className="absolute right-1.5 top-1.5 h-7 sm:right-2 sm:top-2 sm:h-11" alt="Platinum" />}
         </span>
-        <span className="block min-w-0 flex-1">
-          <span className="block font-display text-sm font-semibold text-cyan-300">{placeText(e)}</span>
+        <span className="relative block min-w-0 flex-1">
+          <span className={`block font-display text-sm font-semibold ${m.text}`}>{placeText(e)}</span>
           <span className="block truncate font-display text-lg font-bold text-white transition-colors group-hover:text-cyan-200 sm:text-xl">
             {e.g.title}
           </span>
           <span className="block truncate text-[13px] text-slate-400">{metaOf(e.g)}</span>
         </span>
-        <span className="flex shrink-0 flex-col items-end sm:flex-row sm:items-baseline sm:justify-between">
+        <span className="relative flex shrink-0 flex-col items-end sm:flex-row sm:items-baseline sm:justify-between">
           <span className="font-display text-3xl font-extrabold tabular-nums text-white sm:text-4xl">{fmtScore(e.s)}</span>
           <span className="text-[13px] text-slate-400 sm:text-sm">{scoreLabel(e.s)}</span>
         </span>
       </button>
       <div
-        className={`hidden place-items-center rounded-b-2xl bg-gradient-to-b from-cyan-400/25 to-cyan-400/[0.04] font-display text-5xl font-extrabold text-cyan-200 sm:grid ${PEDESTAL[place]}`}
+        className={`hidden place-items-center rounded-b-2xl bg-gradient-to-b font-display text-5xl font-extrabold sm:grid ${m.pedestal} ${PEDESTAL[place]}`}
         aria-hidden="true"
       >
         {e.rank}
@@ -154,7 +165,7 @@ export default function TopList({ games, editMode, onOpen }) {
                       <span className="font-display text-2xl font-bold tabular-nums text-slate-300">{e.rank}</span>
                       {e.tied && <span className="text-[13px] leading-none text-slate-500">delt</span>}
                     </span>
-                    <Cover cover={e.g.cover} title={e.g.title} className="w-14 shrink-0 rounded-lg ring-1 ring-white/10" />
+                    <HoloThumb game={e.g} className="w-14 rounded-lg ring-1 ring-white/10" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[17px] font-semibold text-white transition-colors group-hover:text-cyan-300">
                         {e.g.title}

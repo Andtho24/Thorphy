@@ -23,7 +23,7 @@ export function BrandMark({ size = 'md' }) {
 
 export default function Header({ view, editMode, canEdit, viewerPreview, onTogglePreview, onAdd }) {
   return (
-    <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-ink-900/85 backdrop-blur-xl">
+    <header className="sticky top-[var(--lab-h,0px)] z-30 border-b border-white/[0.06] bg-ink-900/85 backdrop-blur-xl">
       <div className="wrap flex h-16 items-center gap-3">
         <a href="#forside" className="flex items-center gap-2.5 rounded-lg" aria-label={`${BRAND} – forside`}>
           <BrandMark />

@@ -1,5 +1,6 @@
 import { Bookmark, CalendarCheck, CalendarClock, Clock, ListPlus, Trophy } from 'lucide-react';
 import Cover from './Cover';
+import { HoloLayers, usePointerLight } from './Holo';
 import { LiveDot, PlatformBadge, PlatinumMark, ScorePill } from './ui';
 import { fmtHours, fmtMonth, scoreOf, trophyInfo, trophyShort } from '../lib/format';
 
@@ -62,18 +63,28 @@ function Meta({ game }) {
 
 export default function GameCard({ game, upNextId, onOpen }) {
   const score = scoreOf(game);
+  const light = usePointerLight();
+  const plat = game.platinum;
   return (
     <button
       type="button"
       onClick={() => onOpen(game.id)}
       className="group block w-full rounded-2xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 focus-visible:ring-offset-4 focus-visible:ring-offset-ink-900"
     >
-      <span className="relative block overflow-hidden rounded-2xl ring-1 ring-white/10 transition duration-300 group-hover:shadow-[0_18px_50px_-18px_rgba(34,211,238,.45)] group-hover:ring-cyan-400/60">
+      <span
+        {...(plat ? light : {})}
+        className={`relative block overflow-hidden rounded-2xl ring-1 transition duration-300 ${
+          plat
+            ? 'holo ring-sky-200/30 group-hover:shadow-[0_18px_50px_-16px_rgba(147,197,253,.6)] group-hover:ring-sky-200/70'
+            : 'ring-white/10 group-hover:shadow-[0_18px_50px_-18px_rgba(34,211,238,.45)] group-hover:ring-cyan-400/60'
+        }`}
+      >
         <Cover
           cover={game.cover}
           title={game.title}
           imgClassName="transition-transform duration-500 ease-out group-hover:scale-[1.04]"
         />
+        {plat && <HoloLayers seed={game.id} />}
         <span className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
         <span className="absolute left-2.5 top-2.5">
           <PlatformBadge platform={game.platform} />

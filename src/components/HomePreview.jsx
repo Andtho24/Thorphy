@@ -1,6 +1,6 @@
 import { ArrowRight, CalendarClock, CircleCheck } from 'lucide-react';
 import { PlatinumIcon } from './Platinum';
-import Cover from './Cover';
+import { HoloThumb } from './Holo';
 import { ScorePill } from './ui';
 import { platformInfo } from '../lib/constants';
 import { fmtHours, fmtMonth, scoreOf } from '../lib/format';
@@ -18,7 +18,7 @@ function Row({ game, onOpen }) {
         onClick={() => onOpen(game.id)}
         className="group flex w-full items-center gap-4 rounded-xl p-2 text-left transition hover:bg-white/[0.04]"
       >
-        <Cover cover={game.cover} title={game.title} className="w-16 shrink-0 rounded-lg ring-1 ring-white/10 sm:w-[72px]" />
+        <HoloThumb game={game} className="w-16 rounded-lg ring-1 ring-white/10 sm:w-[72px]" />
         <span className="min-w-0 flex-1">
           <span className="line-clamp-2 font-semibold leading-snug text-white transition-colors group-hover:text-cyan-300">{game.title}</span>
           <span className="mt-1 block text-[13px] leading-5 text-slate-400">
