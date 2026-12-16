@@ -9,15 +9,21 @@ export const cleanTitle = (t) => {
 
 export const titleKey = (t) => cleanTitle(t).toLocaleLowerCase('nb').replace(/[^a-z0-9æøåéü]/g, '');
 
+/**
+ * Et spill i poolen kjennes igjen på tittel og år til sammen, så en remake med
+ * samme navn (og nytt år) er et eget spill, med sitt eget cover.
+ */
+export const poolKey = (title, year) => `${titleKey(title)}|${year ?? ''}`;
+
 const hasRealCover = (cover) => Boolean(cover) && !cover.startsWith('gen:');
 
-/** Titler du har fjernet fra poolen. */
-export const hiddenKeys = (pool) => new Set(pool.filter((p) => p.hidden).map((p) => titleKey(p.title)));
+/** Spill du har fjernet fra poolen. */
+export const hiddenKeys = (pool) => new Set(pool.filter((p) => p.hidden).map((p) => poolKey(p.title, p.year)));
 
-/** Titler som finnes uten spillpoolen (standardlista og loggen). Å fjerne dem lagrer en markør i stedet for å slette. */
+/** Spill som finnes uten spillpoolen (standardlista og loggen). Å fjerne dem lagrer en markør i stedet for å slette. */
 export function baseKeys(games) {
-  const keys = new Set(RELEASES.map((r) => titleKey(r.t)));
-  for (const g of games) if (!g.sample && g.title) keys.add(titleKey(g.title));
+  const keys = new Set(RELEASES.map((r) => poolKey(r.t, r.y)));
+  for (const g of games) if (!g.sample && g.title && g.releaseYear) keys.add(poolKey(g.title, g.releaseYear));
   return keys;
 }
 
@@ -32,16 +38,16 @@ export function baseKeys(games) {
 export function buildHLPool(games, pool) {
   const map = new Map();
   for (const r of RELEASES) {
-    map.set(titleKey(r.t), { id: `std:${titleKey(r.t)}`, title: r.t, year: r.y, cover: '', source: 'builtin', needsCover: Boolean(r.needsCover) });
+    map.set(poolKey(r.t, r.y), { id: `std:${titleKey(r.t)}`, title: r.t, year: r.y, cover: '', source: 'builtin', needsCover: Boolean(r.needsCover) });
   }
   for (const p of pool) {
     if (p.hidden) continue;
-    const k = titleKey(p.title);
+    const k = poolKey(p.title, p.year);
     map.set(k, { ...p, title: cleanTitle(p.title), source: 'pool', needsCover: Boolean(map.get(k)?.needsCover) });
   }
   for (const g of games) {
     if (!g.releaseYear || !hasRealCover(g.cover) || g.sample) continue;
-    const k = titleKey(g.title);
+    const k = poolKey(g.title, g.releaseYear);
     const existing = map.get(k);
     if (!existing || !existing.cover) map.set(k, { id: `game:${g.id}`, title: cleanTitle(g.title), year: g.releaseYear, cover: g.cover, source: 'games' });
   }
@@ -54,13 +60,18 @@ export function buildHLPool(games, pool) {
  * (også spill i loggen uten utgivelsesår). Hver tittel bare én gang.
  */
 export function buildCoverPool(games, pool) {
-  const hidden = hiddenKeys(pool);
   const map = new Map();
-  for (const e of buildHLPool(games, pool)) if (hasRealCover(e.cover)) map.set(titleKey(e.title), { id: e.id, title: e.title, cover: e.cover });
+  for (const e of buildHLPool(games, pool)) if (hasRealCover(e.cover)) map.set(poolKey(e.title, e.year), { id: e.id, title: e.title, cover: e.cover });
+  // Spill i loggen uten utgivelsesår er ikke med over; ta dem med hvis tittelen ikke finnes fra før.
+  const titles = new Set([...map.keys()].map((k) => k.split('|')[0]));
+  const hiddenTitles = new Set([...hiddenKeys(pool)].map((k) => k.split('|')[0]));
   for (const g of games) {
-    if (g.sample || !hasRealCover(g.cover)) continue;
-    const k = titleKey(g.title);
-    if (!map.has(k) && !hidden.has(k)) map.set(k, { id: `game:${g.id}`, title: cleanTitle(g.title), cover: g.cover });
+    if (g.sample || g.releaseYear || !hasRealCover(g.cover)) continue;
+    const t = titleKey(g.title);
+    if (!titles.has(t) && !hiddenTitles.has(t)) {
+      titles.add(t);
+      map.set(`${t}|`, { id: `game:${g.id}`, title: cleanTitle(g.title), cover: g.cover });
+    }
   }
   return [...map.values()];
 }
@@ -71,8 +82,7 @@ export function allTitles(games, pool) {
   const map = new Map();
   for (const e of buildHLPool(games, pool)) map.set(titleKey(e.title), e.title);
   for (const g of games) {
-    const k = titleKey(g.title);
-    if (!g.sample && g.title && !hidden.has(k)) map.set(k, cleanTitle(g.title));
+    if (!g.sample && g.title && !hidden.has(poolKey(g.title, g.releaseYear))) map.set(titleKey(g.title), cleanTitle(g.title));
   }
   return [...map.values()];
 }

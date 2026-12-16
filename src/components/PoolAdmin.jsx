@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ImageOff, ImageUp, Plus, Search, Trash2, Undo2 } from 'lucide-react';
 import Cover from './Cover';
 import { Modal } from './ui';
-import { baseKeys, buildHLPool, cleanTitle, titleKey } from '../lib/pool';
+import { baseKeys, buildHLPool, cleanTitle, poolKey } from '../lib/pool';
 import { processImageFile } from '../lib/storage';
 import { uid } from '../lib/format';
 
@@ -67,13 +67,13 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
    * eller loggen får en markør, så de holder seg borte (spillet i loggen blir der det er).
    */
   const remove = (entry) => {
-    const k = titleKey(entry.title);
+    const k = poolKey(entry.title, entry.year);
     setPending((p) => {
       const { [entry.id]: _drop, ...rest } = p;
       return rest;
     });
-    const before = items.filter((x) => titleKey(x.title) === k);
-    const rest = items.filter((x) => titleKey(x.title) !== k);
+    const before = items.filter((x) => poolKey(x.title, x.year) === k);
+    const rest = items.filter((x) => poolKey(x.title, x.year) !== k);
     if (entry.source === 'pool' && !base.has(k)) {
       setItems(rest);
       return;
@@ -94,10 +94,12 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
     const year = Number(newYear);
     if (!title) return setError('Skriv inn en tittel.');
     if (!Number.isInteger(year) || year < 1950 || year > 2100) return setError('Skriv inn et utgivelsesår mellom 1950 og 2100.');
-    if (entries.some((e) => titleKey(e.title) === titleKey(title))) return setError(`«${title}» finnes allerede i poolen.`);
+    // Samme tittel er lov med et annet år (f.eks. en remake), men ikke samme tittel og år to ganger.
+    const k = poolKey(title, year);
+    if (entries.some((e) => poolKey(e.title, e.year) === k)) return setError(`«${title}» fra ${year} finnes allerede i poolen.`);
     const id = uid();
-    // Var tittelen fjernet tidligere, tas markøren bort, så spillet kommer tilbake med de nye opplysningene.
-    setItems((list) => [...list.filter((x) => !(x.hidden && titleKey(x.title) === titleKey(title))), { id, title, year, cover: '' }]);
+    // Var spillet fjernet tidligere, tas markøren bort, så det kommer tilbake med de nye opplysningene.
+    setItems((list) => [...list.filter((x) => !(x.hidden && poolKey(x.title, x.year) === k)), { id, title, year, cover: '' }]);
     if (newImg) setPending((p) => ({ ...p, [id]: newImg }));
     setNewTitle('');
     setNewYear('');
@@ -265,7 +267,7 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
                         type="file"
                         accept="image/*"
                         className="sr-only"
-                        aria-label={`Bilde til ${e.title}`}
+                        aria-label={`Bilde til ${e.title} (${e.year})`}
                         onChange={(ev) => {
                           const f = ev.target.files?.[0];
                           ev.target.value = '';
@@ -279,7 +281,7 @@ export default function PoolAdmin({ games, pool, shared, onClose, onSave }) {
                   <button
                     type="button"
                     onClick={() => remove(e)}
-                    aria-label={`Fjern ${e.title} fra poolen`}
+                    aria-label={`Fjern ${e.title} (${e.year}) fra poolen`}
                     title={e.source === 'games' ? 'Fjern fra poolen. Spillet blir i loggen.' : 'Fjern fra poolen'}
                     className="grid h-10 w-10 shrink-0 place-items-center rounded-lg text-slate-400 hover:bg-white/5 hover:text-rose-200"
                   >
