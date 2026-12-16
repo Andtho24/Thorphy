@@ -62,6 +62,22 @@ Siden har fire visninger i toppmenyen: `#forside`, `#alle-spill`, `#topplista` o
 - **Spiller nå** er spillet med status «Spiller nå». Setter du et nytt spill til «Spiller nå», kan det forrige flyttes til Kommende automatisk.
 - **Neste i køen** velges med bryteren i skjemaet eller med «Sett som neste i køen» i detaljvisningen. Bare ett spill kan stå der om gangen. Er ingen valgt, vises det første planlagte spillet.
 
+## Troféhylla
+
+Alle Platinum-troféene står på glasshyller, gruppert etter år, med måned og timer. Hvert trofé har en glød i fargen fra spillets cover. Under ligger «På vei mot Platinum»: spill du spiller eller har fullført, der troféet fylles opp nedenfra etter hvor mange troféer du har låst opp. Adressen er `#trofehylla`.
+
+## Thorphy Wrapped
+
+En årsoppsummering i fullskjerm, laget for å vises på stream: antall fullførte spill, timer, Platinum, årets spill, kategorivinnerne, maraton og sprint, sjangre, måned for måned og et oppsummeringskort med «Del». Lysbilder uten data hoppes over.
+
+- Åpnes fra banneret på Forsiden, eller med `#wrapped` (`#wrapped-2025` for et bestemt år). I januar og februar vises fjoråret.
+- Bla med piltastene, mellomrom, eller ved å trykke på høyre eller venstre del av skjermen. «Autospill» blar videre hvert 8. sekund.
+- Timer regnes fra spillene som ble fullført i året.
+
+## Farge fra coveret
+
+Spiller nå, Neste i køen, detaljvisningen, fullført-visningen, Troféhylla og Årets spill i Wrapped får en glød i hovedfargen fra coveret. Fargen hentes fra bildet i nettleseren. Er coveret grått, eller kan ikke bildet leses (for eksempel et bilde fra et nettsted som ikke tillater det), brukes vanlig cyan.
+
 ## Minispill
 
 - **Dagens spillquiz:** 7 spørsmål som er like for alle hele dagen, alltid med 1–2 spørsmål om norsk spillhistorie. Chatten svarer A–D, og du kan trykke A–D på tastaturet. Spørsmålene roterer, så det går over en uke før noe kommer igjen.
@@ -95,6 +111,8 @@ src/
   components/
     Header.jsx            toppmeny: Forside / Alle spill / Topplista / Minispill
     NowPlaying.jsx        «Spiller nå» og «Neste i køen» på forsiden
+    TrophyShelf.jsx       siden «Troféhylla»
+    Wrapped.jsx           Thorphy Wrapped og banneret på Forsiden
     MiniGames.jsx         siden «Minispill»: quiz, Tidsmaskinen, blind rangering
     GuessGames.jsx        Gjett coveret og Emoji-gåten
     miniShared.jsx        felles deler: poengtellere, Del resultat, konfetti
@@ -117,6 +135,8 @@ src/
     backend.js            delt modus: innebygde data, publisering, admin-sjekk
     supabase.js           Supabase: lesing, lagring, bildeopplasting og admin-sjekk
     pool.js               samler spillene til Tidsmaskinen, Gjett coveret og Spillklassikere
+    coverColor.js         henter hovedfargen fra et cover
+    wrapped.js            tallene til Thorphy Wrapped
     template.js           malen for den publiserte siden
     covers.js             genererte SVG-cover (1024×1024)
     format.js             datoer, timer, totalscore

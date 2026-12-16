@@ -1,5 +1,5 @@
 import { CalendarClock, ChevronRight, Clock, Flag, Gamepad2, Info, ListPlus, Pencil, Play, Plus, Radio, Trophy } from 'lucide-react';
-import Cover, { useCoverSrc } from './Cover';
+import Cover, { coverVars, useCoverColor, useCoverSrc } from './Cover';
 import { Chip, LiveDot, PlatformBadge } from './ui';
 import { CHANNEL, platformInfo } from '../lib/constants';
 import { fmtHours, fmtMonth, trophyInfo, trophyLong } from '../lib/format';
@@ -11,6 +11,22 @@ function Backdrop({ game }) {
       {src && <img src={src} alt="" className="h-full w-full scale-125 object-cover opacity-40 blur-3xl saturate-150" />}
       <div className="absolute inset-0 bg-gradient-to-b from-ink-900/30 via-ink-900/75 to-ink-900" />
     </div>
+  );
+}
+
+/** Coveret i «Spiller nå», med glød i coverets egen farge. */
+function HeroCover({ game, onOpen }) {
+  const { ready } = useCoverColor(game.cover, game.title);
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(game.id)}
+      className="group relative mx-auto block w-full max-w-[240px] rounded-3xl sm:max-w-none"
+      aria-label={`Vis detaljer for ${game.title}`}
+    >
+      <span className={`cover-glow ${ready ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />
+      <Cover cover={game.cover} title={game.title} eager className="cover-ring relative rounded-3xl" />
+    </button>
   );
 }
 
@@ -28,17 +44,28 @@ function UpNextCard({ game, editMode, onOpen, onStart, onShowAll }) {
       </div>
     );
   }
+  return <UpNextInner game={game} editMode={editMode} onOpen={onOpen} onStart={onStart} />;
+}
+
+function UpNextInner({ game, editMode, onOpen, onStart }) {
   const info = platformInfo(game.platform);
   const meta = [info.short, game.genre, game.releaseYear].filter(Boolean).join(' · ');
+  const { rgb, ready } = useCoverColor(game.cover, game.title);
   return (
-    <div className="mt-8 flex items-center gap-4 rounded-2xl bg-ink-850/80 p-3 ring-1 ring-inset ring-white/[0.08] backdrop-blur sm:gap-5 sm:p-4">
+    <div
+      style={coverVars(rgb)}
+      className="mt-8 flex items-center gap-4 rounded-2xl bg-ink-850/80 p-3 ring-1 ring-inset ring-white/[0.08] backdrop-blur sm:gap-5 sm:p-4"
+    >
       <button
         type="button"
         onClick={() => onOpen(game.id)}
         className="group flex min-w-0 flex-1 items-center gap-4 text-left sm:gap-5"
         aria-label={`Neste i køen: ${game.title}. Vis detaljer`}
       >
-        <Cover cover={game.cover} title={game.title} className="w-20 shrink-0 rounded-xl ring-1 ring-white/10 sm:w-24" />
+        <span className="relative w-20 shrink-0 sm:w-24">
+          <span className={`cover-glow cover-glow-sm ${ready ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />
+          <Cover cover={game.cover} title={game.title} className="relative rounded-xl ring-1 ring-white/10" />
+        </span>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2 text-sm font-semibold text-cyan-300">
             <ListPlus size={16} /> Neste i køen
@@ -78,25 +105,19 @@ export default function NowPlaying({
   onRemoveSamples,
 }) {
   const trophy = game ? trophyInfo(game) : null;
+  const { rgb } = useCoverColor(game?.cover ?? '', game?.title ?? '');
   return (
-    <section id="spiller-na" className="relative isolate overflow-hidden border-b border-white/[0.06]" aria-labelledby="np-title">
+    <section
+      id="spiller-na"
+      style={game ? coverVars(rgb) : undefined}
+      className="relative isolate overflow-hidden border-b border-white/[0.06]"
+      aria-labelledby="np-title"
+    >
       {game && <Backdrop game={game} />}
       <div className="wrap pb-10 pt-8 sm:pt-10 lg:pb-12 lg:pt-12">
         {game ? (
           <div className="grid items-center gap-6 sm:grid-cols-[minmax(0,220px)_minmax(0,1fr)] md:grid-cols-[minmax(0,260px)_minmax(0,1fr)] lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:gap-10">
-            <button
-              type="button"
-              onClick={() => onOpen(game.id)}
-              className="group relative mx-auto block w-full max-w-[240px] rounded-3xl sm:max-w-none"
-              aria-label={`Vis detaljer for ${game.title}`}
-            >
-              <Cover
-                cover={game.cover}
-                title={game.title}
-                eager
-                className="rounded-3xl shadow-[0_30px_70px_-30px_rgba(0,0,0,.9)] ring-1 ring-white/15 transition duration-300 group-hover:ring-cyan-400/60"
-              />
-            </button>
+            <HeroCover game={game} onOpen={onOpen} />
 
             <div>
               <p className="flex items-center gap-2.5 text-[15px] font-semibold text-cyan-300">
@@ -143,7 +164,7 @@ export default function NowPlaying({
                     aria-valuemax={100}
                     aria-label="Trofé-progresjon"
                   >
-                    <div className="h-full rounded-full bg-cyan-400 shadow-[0_0_14px_rgba(34,211,238,.7)]" style={{ width: `${trophy.pct}%` }} />
+                    <div className="cover-bar h-full rounded-full transition-[background-color] duration-700" style={{ width: `${trophy.pct}%` }} />
                   </div>
                 </div>
               )}

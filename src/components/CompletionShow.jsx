@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, ChevronsUp, Expand, Flag, Minimize, Minus, Plus, RotateCcw, X } from 'lucide-react';
-import Cover, { useCoverSrc } from './Cover';
+import Cover, { coverVars, useCoverColor, useCoverSrc } from './Cover';
 import { PlatinumIcon } from './Platinum';
 import { BrandMark } from './Header';
 import { MonthYear, PlatinumToggle, TrophyFields } from './GameForm';
@@ -86,6 +86,17 @@ function Confetti() {
   );
 }
 
+/** Coveret med glød i coverets egen farge. */
+function GlowCover({ game }) {
+  const { rgb, ready } = useCoverColor(game.cover, game.title);
+  return (
+    <div style={coverVars(rgb)} className="relative mx-auto w-full max-w-[340px] lg:max-w-none">
+      <span className={`cover-glow ${ready ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />
+      <Cover cover={game.cover} title={game.title} eager className="cover-ring relative rounded-3xl" />
+    </div>
+  );
+}
+
 /* ---------- Steg 1: detaljer ---------- */
 function Details({ game, d, setD, onNext }) {
   const nowYear = new Date().getFullYear();
@@ -94,12 +105,7 @@ function Details({ game, d, setD, onNext }) {
     setD((p) => ({ ...p, platinum: on, trophiesEarned: on && Number(p.trophiesTotal) > 0 ? p.trophiesTotal : p.trophiesEarned }));
   return (
     <div className="mx-auto grid max-w-6xl items-center gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:gap-14 lg:py-12">
-      <Cover
-        cover={game.cover}
-        title={game.title}
-        eager
-        className="mx-auto w-full max-w-[340px] rounded-3xl shadow-[0_40px_100px_-30px_rgba(0,0,0,.9)] ring-1 ring-white/15 lg:max-w-none"
-      />
+      <GlowCover game={game} />
       <div>
         <p className="flex items-center gap-2 text-lg font-semibold text-cyan-300">
           <Flag size={20} /> Rulleteksten har rullet
