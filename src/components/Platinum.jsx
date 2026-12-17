@@ -9,8 +9,8 @@ export function PlatinumIcon({ className = 'h-6', glow = true, alt = '' }) {
     <img
       src={platinumUrl}
       alt={alt}
-      width={161}
-      height={260}
+      width={307}
+      height={496}
       draggable={false}
       className={`w-auto shrink-0 select-none ${
         glow ? '[filter:drop-shadow(0_2px_3px_rgba(0,0,0,.7))_drop-shadow(0_0_10px_rgba(56,189,248,.45))]' : ''

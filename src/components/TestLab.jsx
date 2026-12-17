@@ -20,7 +20,7 @@ const ACTIVE = [
   ['', 'Ingen'],
 ];
 const PLATS = [0, 1, 20];
-const NEW_NOW = 'Hent fra spillpoolen (Alle spill)';
+const NEW_NOW = 'Skarpere trofé og cover i Troféhylla';
 const CHATS = ['Tom', 'Noen', 'Full'];
 const LINKS = [
   ['#forside', 'Forside'],
