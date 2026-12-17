@@ -9,6 +9,7 @@ import NowPlaying from './components/NowPlaying';
 import GameLibrary from './components/GameLibrary';
 import GameDetail from './components/GameDetail';
 import GameForm from './components/GameForm';
+import PoolPicker from './components/PoolPicker';
 import BackupModal from './components/BackupModal';
 import Footer from './components/Footer';
 import ChatSection from './components/ChatSection';
@@ -119,6 +120,7 @@ export default function App() {
   const [form, setForm] = useState(null);
   const [backupOpen, setBackupOpen] = useState(false);
   const [poolAdminOpen, setPoolAdminOpen] = useState(false);
+  const [pickOpen, setPickOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [finishingId, setFinishingId] = useState(null);
   const [legacy, setLegacy] = useState(null);
@@ -749,7 +751,7 @@ export default function App() {
         ) : view === 'mini' ? (
           <MiniGames games={games} pool={pool} editMode={editMode} onManagePool={() => setPoolAdminOpen(true)} />
         ) : (
-          <GameLibrary games={games} upNextId={upNext?.id} ui={ui} setUi={setUi} editMode={editMode} onOpen={setDetailId} onAdd={openAdd} />
+          <GameLibrary games={games} upNextId={upNext?.id} ui={ui} setUi={setUi} editMode={editMode} onOpen={setDetailId} onAdd={openAdd} onPickPool={() => setPickOpen(true)} />
         )}
       </main>
 
@@ -803,11 +805,23 @@ export default function App() {
       {form && (
         <GameForm
           initial={form.game}
+          preset={form.preset}
           games={games}
           shared={shared}
           storeCover={storeCover}
           onCancel={() => setForm(null)}
           onSave={saveGame}
+        />
+      )}
+      {pickOpen && editMode && (
+        <PoolPicker
+          games={games}
+          pool={pool}
+          onClose={() => setPickOpen(false)}
+          onPick={(e) => {
+            setPickOpen(false);
+            setForm({ game: null, preset: { title: e.title, releaseYear: e.year, cover: e.cover || '' } });
+          }}
         />
       )}
       {backupOpen && (
