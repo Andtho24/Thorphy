@@ -83,7 +83,7 @@ function markerAt(rows, i, gap) {
   return { i, x: before.r + gap / 2, top: before.row.top };
 }
 
-function Card({ entry, idx, cw, nudge, placed, wrong, showTitle }) {
+function Card({ entry, idx, cw, gap, nudge, placed, wrong, showTitle, miss }) {
   return (
     <div
       data-tl-idx={idx}
@@ -91,6 +91,14 @@ function Card({ entry, idx, cw, nudge, placed, wrong, showTitle }) {
       className="tl-card relative shrink-0 text-center"
       style={{ width: cw, transform: nudge ? `translateX(${nudge}px)` : undefined }}
     >
+      {/* Rød strek der du slapp coveret (svever i mellomrommet, tar ikke plass) */}
+      {miss && (
+        <span
+          className="tl-miss"
+          style={{ height: cw, [miss === 'before' ? 'left' : 'right']: -gap / 2 - 2 }}
+          aria-label="Her la du det"
+        />
+      )}
       <div className="tl-fly">
         <div
           className={`overflow-hidden rounded-lg shadow-[0_12px_28px_-14px_rgba(0,0,0,.95)] ring-2 ${
@@ -301,7 +309,6 @@ export default function TimelineGame({ entries }) {
   const showTitle = cw >= 84;
   const info = dragInfo.current;
   const floatW = target ? cw : info?.w ?? cw;
-  const miss = <span key="miss" className="tl-miss" style={{ height: cw }} aria-label="Her la du det" />;
 
   return (
     <Panel>
@@ -374,20 +381,28 @@ export default function TimelineGame({ entries }) {
           className="relative isolate flex flex-wrap items-start justify-center pb-1 pt-2"
           style={{ columnGap: gap, rowGap: 14 }}
         >
-          {s.line.flatMap((entry, i) => [
-            ...(s.phase === 'wrong' && s.chosen === i ? [miss] : []),
+          {s.line.map((entry, i) => (
             <Card
               key={entry.id}
               entry={entry}
               idx={i}
               cw={cw}
+              gap={gap}
+              miss={
+                s.phase !== 'wrong'
+                  ? null
+                  : s.chosen === i
+                    ? 'before'
+                    : s.chosen === s.line.length && i === s.line.length - 1
+                      ? 'after'
+                      : null
+              }
               nudge={nudgeFor(i)}
               placed={entry.id === s.placedId}
               wrong={entry.id === s.wrongId}
               showTitle={showTitle}
-            />,
-          ])}
-          {s.phase === 'wrong' && s.chosen === s.line.length && miss}
+            />
+          ))}
           {target && <span className="tl-marker" style={{ left: target.x, top: target.top, height: cw }} aria-hidden="true" />}
         </div>
       </div>

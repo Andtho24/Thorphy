@@ -1672,9 +1672,10 @@ body {
   bottom: -8px;
 }
 .tl-miss {
-  position: relative;
+  position: absolute;
+  top: 0;
+  z-index: 2;
   width: 4px;
-  flex: none;
   border-radius: 9999px;
   background: #fb7185;
   box-shadow: 0 0 14px rgba(251, 113, 133, 0.8);
