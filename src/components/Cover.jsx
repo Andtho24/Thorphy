@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { autoCover, coverSrcSync } from '../lib/covers';
 import { CYAN_PALETTE, knownPalette, paletteFromSrc, rememberPalette } from '../lib/coverColor';
 import { getCover } from '../lib/storage';
@@ -93,5 +93,64 @@ export default function Cover({ cover, title, alt = '', className = '', imgClass
         />
       )}
     </div>
+  );
+}
+
+/**
+ * Lite, vippet cover (f.eks. i Troféhylla): skaleres ned i høy kvalitet på et lerret i nøyaktig
+ * størrelse, i stedet for at nettleseren krymper et stort bilde mens det roteres (det blir uskarpt).
+ * Det vanlige coveret ligger under som reserve til lerretet er klart.
+ */
+export function SharpCover({ cover, title, className = '' }) {
+  const src = useCoverSrc(cover, title);
+  const canvasRef = useRef(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !src) return undefined;
+    let alive = true;
+    setReady(false);
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (!alive || !img.naturalWidth) return;
+      const css = canvas.offsetWidth || 80; // uten rotasjon (getBoundingClientRect blir for stor når coveret vippes)
+      const target = Math.max(32, Math.round(css * Math.min(3, window.devicePixelRatio || 1) * 1.25));
+      // Halver i steg til vi er nær målet, så hvert steg bruker god utjevning.
+      let w = img.naturalWidth;
+      let h = img.naturalHeight;
+      let source = img;
+      while (w / 2 >= target) {
+        const step = document.createElement('canvas');
+        step.width = Math.round(w / 2);
+        step.height = Math.round(h / 2);
+        const sc = step.getContext('2d');
+        sc.imageSmoothingQuality = 'high';
+        sc.drawImage(source, 0, 0, step.width, step.height);
+        source = step;
+        w = step.width;
+        h = step.height;
+      }
+      const size = Math.min(w, target);
+      canvas.width = size;
+      canvas.height = Math.round((size * h) / w);
+      const ctx = canvas.getContext('2d');
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      setReady(true);
+    };
+    img.src = src;
+    return () => {
+      alive = false;
+      img.onload = null;
+    };
+  }, [src]);
+
+  return (
+    <span className={`relative block overflow-hidden ${className}`}>
+      <Cover cover={cover} title={title} className={ready ? 'invisible' : ''} />
+      <canvas ref={canvasRef} aria-hidden="true" className={`absolute inset-0 h-full w-full ${ready ? '' : 'invisible'}`} />
+    </span>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock, Percent, Play, Timer, Trophy } from 'lucide-react';
-import Cover, { coverVars, useCoverColor } from './Cover';
+import Cover, { SharpCover, coverVars, useCoverColor } from './Cover';
 import { PLATINUM_URL, PlatinumIcon } from './Platinum';
 import { usePointerLight } from './Holo';
 import TrophyInspect from './TrophyInspect';
@@ -122,7 +122,7 @@ function PlatinumSlot({ game, index, cols, hidden, onInspect }) {
         <span className="relative flex flex-1 items-end justify-center">
           <span className="shelf-cone" aria-hidden="true" />
           <Dust />
-          <Cover
+          <SharpCover
             cover={game.cover}
             title={game.title}
             className="absolute bottom-1 left-[calc(50%-4.6rem)] w-[4.25rem] -rotate-[9deg] rounded-lg shadow-[0_10px_24px_-8px_rgba(0,0,0,.9)] ring-1 ring-white/15 transition duration-300 group-hover:-rotate-[13deg] sm:left-[calc(50%-5.2rem)] sm:w-[5rem]"
