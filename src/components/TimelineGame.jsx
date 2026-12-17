@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarRange, Check, Grab, RotateCcw, Trophy } from 'lucide-react';
+import { CalendarRange, Check, Crown, Grab, RotateCcw, Trophy } from 'lucide-react';
 import Cover from './Cover';
 import { pickCover } from '../lib/timeDraw';
 import { Chip, Confetti, Panel, ShareButton, Toast, isTyping, milestoneText, readNum, reduceMotion, writeNum } from './miniShared';
@@ -15,6 +15,9 @@ import { Chip, Confetti, Panel, ShareButton, Toast, isTyping, milestoneText, rea
  */
 
 const BEST_KEY = 'thorphy.tidslinja.rekord';
+const WINS_KEY = 'thorphy.tidslinja.seiere';
+/** Full tidslinje: når 10 spill ligger på linja, har du vunnet runden. */
+export const GOAL = 10;
 
 function drawNew(list, lineIds, recent) {
   const pool = list.filter((r) => !lineIds.has(r.id));
@@ -123,6 +126,7 @@ function Card({ entry, idx, cw, gap, nudge, placed, wrong, showTitle, miss }) {
 export default function TimelineGame({ entries }) {
   const [s, setS] = useState(() => start(entries));
   const [best, setBest] = useState(() => readNum(BEST_KEY));
+  const [wins, setWins] = useState(() => readNum(WINS_KEY));
   const [toast, setToast] = useState(null);
   const [party, setParty] = useState(0);
   const [width, setWidth] = useState(0);
@@ -170,7 +174,14 @@ export default function TimelineGame({ entries }) {
         if (record || score >= 10) setParty(Date.now());
       } else setToast(null);
       const line = [...s.line.slice(0, slot), s.card, ...s.line.slice(slot)];
-      setS({ ...s, line, phase: 'right', chosen: slot, score, placedId: s.card.id, wrongId: null, recordShown: s.recordShown || record, cheer: !!(ms || record) });
+      const full = line.length >= GOAL;
+      if (full) {
+        setWins(wins + 1);
+        writeNum(WINS_KEY, wins + 1);
+        setToast(null);
+        setParty(Date.now());
+      }
+      setS({ ...s, line, phase: full ? 'won' : 'right', chosen: slot, score, placedId: s.card.id, wrongId: null, recordShown: s.recordShown || record, cheer: !!(ms || record) });
     } else {
       setToast(null);
       const at = correctSlot(s.line, s.card.year);
@@ -293,9 +304,12 @@ export default function TimelineGame({ entries }) {
 
   const years = s.line.map((x) => x.year);
   const chain = years.length > 8 ? [...years.slice(0, 4), '…', ...years.slice(-3)] : years;
-  const shareText = `Thorphy · Tidslinja\n${s.score} spill plassert riktig 🕰️ (rekord ${Math.max(best, s.score)})\n${chain.join(' ▸ ')}`;
-  // Lys er en belønning: linja lyser sterkere jo lengre den blir (fullt ved 12).
-  const glow = Math.min(1, s.score / 12);
+  const full = s.phase === 'won' && s.line.length >= GOAL;
+  const shareText = full
+    ? `Thorphy · Tidslinja\nFull tidslinje! ${GOAL}/${GOAL} 🏆\n${chain.join(' ▸ ')}`
+    : `Thorphy · Tidslinja\n${s.line.length - (s.phase === 'wrong' ? 1 : 0)}/${GOAL} på tidslinja 🕰️ (rekord ${Math.max(best, s.score)} riktige)\n${chain.join(' ▸ ')}`;
+  // Lys er en belønning: linja lyser sterkere jo nærmere den er full.
+  const glow = Math.min(1, s.score / (GOAL - 1));
   const wrong = s.line.find((x) => x.id === s.wrongId);
   const nudgeFor = (i) => {
     if (!target) return 0;
@@ -315,11 +329,12 @@ export default function TimelineGame({ entries }) {
       {party > 0 && <Confetti key={party} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-sm font-semibold text-cyan-300">
-          <CalendarRange size={16} /> {s.line.length} spill på tidslinja
+          <CalendarRange size={16} /> {Math.min(s.line.length, GOAL)}/{GOAL} spill på tidslinja
         </span>
         <span className="flex flex-wrap gap-2">
           <Chip icon={Check} label="Riktige" value={s.score} accent />
           <Chip icon={Trophy} label="Rekord" value={best} />
+          <Chip icon={Crown} label="Seiere" value={wins} />
         </span>
       </div>
 
@@ -354,9 +369,9 @@ export default function TimelineGame({ entries }) {
           <div className="rise flex flex-col items-center gap-4">
             {s.phase === 'won' ? (
               <p className="text-[17px] text-slate-200">
-                <span className="font-display text-2xl font-bold text-cyan-300">Hele poolen er plassert!</span>
+                <span className="font-display text-2xl font-bold text-cyan-300">{full ? 'Full tidslinje – du vant! 🏆' : 'Hele poolen er plassert!'}</span>
                 <br />
-                Alle <b className="font-display text-white">{s.score}</b> riktig. Tidsherre.
+                {full ? `Alle ${GOAL} spill ligger på riktig plass. Start en ny runde og prøv igjen!` : `Alle ${s.score} riktig. Tidsherre.`}
               </p>
             ) : (
               <p className="text-[17px] text-slate-200">
