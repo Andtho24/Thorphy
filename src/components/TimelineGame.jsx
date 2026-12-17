@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarRange, Check, Grab, RotateCcw, Trophy } from 'lucide-react';
+import { CalendarRange, Check, Crown, Grab, RotateCcw, Trophy, X } from 'lucide-react';
 import Cover from './Cover';
 import { pickCover } from '../lib/timeDraw';
 import { Chip, Confetti, Panel, ShareButton, Toast, isTyping, milestoneText, readNum, reduceMotion, writeNum } from './miniShared';
@@ -15,6 +15,9 @@ import { Chip, Confetti, Panel, ShareButton, Toast, isTyping, milestoneText, rea
  */
 
 const BEST_KEY = 'thorphy.tidslinja.rekord';
+const WINS_KEY = 'thorphy.tidslinja.seiere';
+/** Full tidslinje: når 10 spill ligger på linja, har du vunnet runden. */
+export const GOAL = 10;
 
 function drawNew(list, lineIds, recent) {
   const pool = list.filter((r) => !lineIds.has(r.id));
@@ -35,9 +38,12 @@ function start(list) {
   return {
     line: [first],
     card,
-    phase: card ? 'ask' : 'won',
+    phase: card ? 'ask' : 'done',
     chosen: null,
     score: 0,
+    misses: 0,
+    missed: [], // spill du plasserte feil (vises røde på linja)
+    results: [], // ✓/✗ for hvert kort, til delingsteksten
     n: 0,
     recent: [first.id, card?.id],
     recordShown: false,
@@ -123,6 +129,7 @@ function Card({ entry, idx, cw, gap, nudge, placed, wrong, showTitle, miss }) {
 export default function TimelineGame({ entries }) {
   const [s, setS] = useState(() => start(entries));
   const [best, setBest] = useState(() => readNum(BEST_KEY));
+  const [wins, setWins] = useState(() => readNum(WINS_KEY));
   const [toast, setToast] = useState(null);
   const [party, setParty] = useState(0);
   const [width, setWidth] = useState(0);
@@ -154,6 +161,18 @@ export default function TimelineGame({ entries }) {
     setS(start(entries));
   };
 
+  /** Runden er ferdig når tidslinja er full. Alle riktige = perfekt runde. */
+  const finish = (next) => {
+    setToast(null);
+    if (next.misses === 0 && next.line.length >= GOAL) {
+      setWins(wins + 1);
+      writeNum(WINS_KEY, wins + 1);
+      setToast(null);
+      setParty(Date.now());
+    }
+    return { ...next, phase: 'done' };
+  };
+
   const place = (slot) => {
     if (s.phase !== 'ask' || !s.card) return;
     setTarget(null);
@@ -167,17 +186,20 @@ export default function TimelineGame({ entries }) {
       const record = !s.recordShown && startBest.current > 0 && score > startBest.current;
       if (ms || record) {
         setToast({ id: Date.now(), text: record ? 'Ny rekord!' : ms, sub: record ? ms : null });
-        if (record || score >= 10) setParty(Date.now());
+        if (record) setParty(Date.now());
       } else setToast(null);
       const line = [...s.line.slice(0, slot), s.card, ...s.line.slice(slot)];
-      setS({ ...s, line, phase: 'right', chosen: slot, score, placedId: s.card.id, wrongId: null, recordShown: s.recordShown || record, cheer: !!(ms || record) });
+      const next = { ...s, line, phase: 'right', chosen: slot, score, placedId: s.card.id, wrongId: null, results: [...s.results, true], recordShown: s.recordShown || record, cheer: !!(ms || record) };
+      setS(line.length >= GOAL ? finish(next) : next);
     } else {
       setToast(null);
       const at = correctSlot(s.line, s.card.year);
       const line = [...s.line.slice(0, at), s.card, ...s.line.slice(at)];
       // Plassen du valgte, regnet i den nye lista (plasser etter riktig plass flytter seg én til høyre).
       const chosen = slot > at ? slot + 1 : slot;
-      setS({ ...s, line, phase: 'wrong', chosen, wrongId: s.card.id, placedId: null });
+      // Feil avslutter ikke runden: coveret flyr til riktig plass og blir rødt, og spillet fortsetter.
+      const next = { ...s, line, phase: 'wrong', chosen, wrongId: s.card.id, placedId: null, misses: s.misses + 1, missed: [...s.missed, s.card.id], results: [...s.results, false] };
+      setS(line.length >= GOAL ? finish(next) : next);
     }
   };
 
@@ -198,19 +220,19 @@ export default function TimelineGame({ entries }) {
     el.style.transform = '';
   }, [s.line, s.placedId, s.wrongId]);
 
-  // Etter riktig svar: neste cover (litt lenger pause når noe feires).
+  // Etter et svar: neste cover (litt lenger pause når noe feires, og når det var feil så du rekker å se riktig plass).
   useEffect(() => {
-    if (s.phase !== 'right') return undefined;
+    if (s.phase !== 'right' && s.phase !== 'wrong') return undefined;
     const t = setTimeout(
       () => {
         setToast(null);
         setS((p) => {
           const card = drawNew(entries, new Set(p.line.map((x) => x.id)), p.recent.slice(-24));
-          if (!card) return { ...p, phase: 'won', card: null };
-          return { ...p, card, phase: 'ask', chosen: null, n: p.n + 1, recent: [...p.recent.slice(-24), card.id] };
+          if (!card) return { ...p, phase: 'done', card: null };
+          return { ...p, card, phase: 'ask', chosen: null, wrongId: null, placedId: null, n: p.n + 1, recent: [...p.recent.slice(-24), card.id] };
         });
       },
-      s.cheer ? 2000 : 1100,
+      s.phase === 'wrong' ? 2300 : s.cheer ? 2000 : 1100,
     );
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -282,7 +304,7 @@ export default function TimelineGame({ entries }) {
           e.preventDefault();
           place(target.i);
         } else if (e.key === 'Escape') setTarget(null);
-      } else if ((s.phase === 'wrong' || s.phase === 'won') && e.key === 'Enter' && e.target.tagName !== 'BUTTON') {
+      } else if (s.phase === 'done' && e.key === 'Enter' && e.target.tagName !== 'BUTTON') {
         e.preventDefault();
         restart();
       }
@@ -293,10 +315,13 @@ export default function TimelineGame({ entries }) {
 
   const years = s.line.map((x) => x.year);
   const chain = years.length > 8 ? [...years.slice(0, 4), '…', ...years.slice(-3)] : years;
-  const shareText = `Thorphy · Tidslinja\n${s.score} spill plassert riktig 🕰️ (rekord ${Math.max(best, s.score)})\n${chain.join(' ▸ ')}`;
-  // Lys er en belønning: linja lyser sterkere jo lengre den blir (fullt ved 12).
-  const glow = Math.min(1, s.score / 12);
+  const placed = s.results.length;
+  const perfect = s.phase === 'done' && s.misses === 0 && s.line.length >= GOAL;
+  const shareText = `Thorphy · Tidslinja\n${s.score}/${placed} riktige${perfect ? ' – perfekt! 🏆' : ' 🕰️'}\n${s.results.map((ok) => (ok ? '🟩' : '🟥')).join('')}\n${chain.join(' ▸ ')}`;
+  // Lys er en belønning: linja lyser sterkere jo nærmere den er full.
+  const glow = Math.min(1, s.score / (GOAL - 1));
   const wrong = s.line.find((x) => x.id === s.wrongId);
+  const showMiss = !!s.wrongId && (s.phase === 'wrong' || s.phase === 'done');
   const nudgeFor = (i) => {
     if (!target) return 0;
     const d = i - target.i; // 0 = rett etter markøren, -1 = rett før
@@ -315,11 +340,13 @@ export default function TimelineGame({ entries }) {
       {party > 0 && <Confetti key={party} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className="flex items-center gap-2 text-sm font-semibold text-cyan-300">
-          <CalendarRange size={16} /> {s.line.length} spill på tidslinja
+          <CalendarRange size={16} /> {Math.min(s.line.length, GOAL)}/{GOAL} spill på tidslinja
         </span>
         <span className="flex flex-wrap gap-2">
           <Chip icon={Check} label="Riktige" value={s.score} accent />
+          <Chip icon={X} label="Feil" value={s.misses} />
           <Chip icon={Trophy} label="Rekord" value={best} />
+          <Chip icon={Crown} label="Perfekte" value={wins} />
         </span>
       </div>
 
@@ -350,24 +377,34 @@ export default function TimelineGame({ entries }) {
           </div>
         ) : s.phase === 'right' ? (
           <p className="rise font-display text-3xl font-bold text-cyan-300">Riktig plass!</p>
+        ) : s.phase === 'wrong' ? (
+          <p key={s.wrongId} className="rise text-[17px] text-slate-200">
+            <span className="font-display text-2xl font-bold text-rose-300">Feil!</span>
+            <br />«{wrong?.title}» kom ut i <b className="font-display text-white">{wrong?.year}</b>. Spillet fortsetter …
+          </p>
         ) : (
           <div className="rise flex flex-col items-center gap-4">
-            {s.phase === 'won' ? (
-              <p className="text-[17px] text-slate-200">
-                <span className="font-display text-2xl font-bold text-cyan-300">Hele poolen er plassert!</span>
-                <br />
-                Alle <b className="font-display text-white">{s.score}</b> riktig. Tidsherre.
-              </p>
-            ) : (
-              <p className="text-[17px] text-slate-200">
-                <span className="font-semibold text-rose-300">Feil!</span> «{wrong?.title}» kom ut i {wrong?.year}. Du plasserte{' '}
-                <b className="font-display text-white">{s.score}</b> riktig.
-              </p>
-            )}
+            <p className="text-[17px] text-slate-200">
+              <span className={`font-display text-2xl font-bold ${perfect ? 'text-cyan-300' : 'text-white'}`}>
+                {perfect ? 'Perfekt tidslinje – alle riktige! 🏆' : s.line.length >= GOAL ? 'Tidslinja er full!' : 'Hele poolen er plassert!'}
+              </span>
+              <br />
+              {perfect ? (
+                `Alle ${placed} spill havnet på riktig plass. Klarer du det igjen?`
+              ) : (
+                <>
+                  Du fikk <b className="font-display text-white">{s.score}</b> av {placed} riktige.
+                  {wrong && s.results[s.results.length - 1] === false ? ` Det siste, «${wrong.title}», kom ut i ${wrong.year}.` : ''}
+                </>
+              )}
+            </p>
+            <p className="text-xl tracking-[0.15em]" aria-label={`${s.score} riktige og ${s.misses} feil`}>
+              {s.results.map((ok) => (ok ? '🟩' : '🟥')).join('')}
+            </p>
             <div className="flex flex-wrap justify-center gap-3">
               <ShareButton text={shareText} />
               <button type="button" onClick={restart} className="btn-ghost h-12 px-5">
-                <RotateCcw size={18} /> Spill igjen
+                <RotateCcw size={18} /> Ny runde
               </button>
             </div>
           </div>
@@ -389,7 +426,7 @@ export default function TimelineGame({ entries }) {
               cw={cw}
               gap={gap}
               miss={
-                s.phase !== 'wrong'
+                !showMiss
                   ? null
                   : s.chosen === i
                     ? 'before'
@@ -399,7 +436,7 @@ export default function TimelineGame({ entries }) {
               }
               nudge={nudgeFor(i)}
               placed={entry.id === s.placedId}
-              wrong={entry.id === s.wrongId}
+              wrong={s.missed.includes(entry.id)}
               showTitle={showTitle}
             />
           ))}
