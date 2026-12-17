@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowUpDown, Bookmark, CalendarClock, CircleCheck, Gamepad2, LayoutGrid, Monitor, Plus, Radio, Search, Tag, Trophy, X } from 'lucide-react';
+import { ArrowUpDown, Bookmark, CalendarClock, CircleCheck, Gamepad2, LayoutGrid, Library, Monitor, Plus, Radio, Search, Tag, Trophy, X } from 'lucide-react';
 import GameCard from './GameCard';
 import { SelectBox } from './ui';
 import { PlatinumIcon } from './Platinum';
@@ -34,7 +34,7 @@ function sortGames(list, sort) {
   return [...list].sort(cmp);
 }
 
-export default function GameLibrary({ games, upNextId, ui, setUi, editMode, onOpen, onAdd }) {
+export default function GameLibrary({ games, upNextId, ui, setUi, editMode, onOpen, onAdd, onPickPool }) {
   const [query, setQuery] = useState('');
   const set = (patch) => setUi((u) => ({ ...u, ...patch }));
 
@@ -82,6 +82,18 @@ export default function GameLibrary({ games, upNextId, ui, setUi, editMode, onOp
       <p className="mt-3 max-w-xl text-[17px] text-slate-400">
         Alt Thorsno har spilt gjennom, spiller nå, skal spille på stream og har på ønskelista.
       </p>
+      {editMode && (
+        <div className="mt-5 flex flex-wrap gap-2.5">
+          <button type="button" onClick={onAdd} className="btn-primary">
+            <Plus size={18} /> Legg til spill
+          </button>
+          {onPickPool && (
+            <button type="button" onClick={onPickPool} className="btn-ghost">
+              <Library size={18} /> Hent fra spillpoolen
+            </button>
+          )}
+        </div>
+      )}
 
       <div role="tablist" aria-label="Status" className="no-scrollbar -mx-4 mt-7 flex gap-1.5 overflow-x-auto px-4 sm:mx-0 sm:px-0">
         {TABS.map(({ id, label, icon: Icon }) => {

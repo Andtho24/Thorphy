@@ -20,7 +20,7 @@ const ACTIVE = [
   ['', 'Ingen'],
 ];
 const PLATS = [0, 1, 20];
-const NEW_NOW = 'Stoppe spam-botter i Chatten (×-knapper og Spam-bot-knappen)';
+const NEW_NOW = 'Hent fra spillpoolen (Alle spill)';
 const CHATS = ['Tom', 'Noen', 'Full'];
 const LINKS = [
   ['#forside', 'Forside'],

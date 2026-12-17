@@ -263,7 +263,7 @@ function FrontPagePicker({ g, setG, others, demote, setDemote }) {
   );
 }
 
-export default function GameForm({ initial, games = [], shared, storeCover, onSave, onCancel }) {
+export default function GameForm({ initial, preset, games = [], shared, storeCover, onSave, onCancel }) {
   const editing = Boolean(initial);
   const nowYear = new Date().getFullYear();
   const [g, setG] = useState(() =>
@@ -293,6 +293,8 @@ export default function GameForm({ initial, games = [], shared, storeCover, onSa
           notes: '',
           ratings: DEFAULT_RATINGS,
           cover: '',
+          // Hentet fra spillpoolen: tittel, år og bilde er fylt ut
+          ...(preset || {}),
         },
   );
   const set = (k, v) => setG((p) => ({ ...p, [k]: v }));
