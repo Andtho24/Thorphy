@@ -25,7 +25,7 @@ import {
 } from 'lucide-react';
 import Cover from './Cover';
 import { BLIND_SETS, NORSK, QUIZ, RELEASES } from '../lib/minigames';
-import { buildHLPool, poolKey, titleKey } from '../lib/pool';
+import { buildHLPool, playableGames, poolKey, titleKey } from '../lib/pool';
 import { hashStr } from '../lib/covers';
 import { CoverGuess, EmojiRiddle } from './GuessGames';
 import TimelineGame from './TimelineGame';
@@ -664,7 +664,9 @@ const GAMES = [
 ];
 const PREF_KEY = 'thorphy.minispill';
 
-export default function MiniGames({ games = [], pool = [], editMode, onManagePool }) {
+export default function MiniGames({ games: allGames = [], pool = [], editMode, onManagePool }) {
+  // Ønskelista (ofte ikke utgitt ennå) holdes utenfor alle minispillene.
+  const games = useMemo(() => playableGames(allGames), [allGames]);
   const [active, setActive] = useState(() => {
     try {
       const v = localStorage.getItem(PREF_KEY);
