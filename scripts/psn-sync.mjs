@@ -14,6 +14,10 @@
  *   node scripts/psn-sync.mjs --test               vis hva som ville blitt oppdatert, uten å skrive
  *   node scripts/psn-sync.mjs --auto --live 30      sjekk om du er live på Twitch: er du live, kjøres
  *                                                   strømmemodus til streamen slutter; ellers én vanlig sjekk
+ *   node scripts/psn-sync.mjs --vakt --live 30 --hvile 300 --minutter 330
+ *                                                   vakt: går hele tiden. Live → sjekk hvert 30. sek,
+ *                                                   ellers hvert 5. min (og se etter stream hvert minutt).
+ *                                                   GitHub-workflowen starter vakta på nytt når den er ferdig.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -170,6 +174,50 @@ export async function isLive(channel) {
 /* ---------- kjøring ---------- */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Vakt: én lang kjøring som alltid passer på. Er kanalen live, sjekkes PSN hvert
+ * `live`. sekund; ellers hvert `idle`. sekund, men det ses etter stream hvert minutt,
+ * så strømmemodus starter senest et minutt etter at du går live.
+ */
+export async function vakt(cfg, { live = 30, idle = 300, minutes = 330, channel = 'thorsno', dry = false } = {}) {
+  const end = Date.now() + minutes * 60_000;
+  console.log(`[${stamp()}] Vakt startet: live → hvert ${live}. sek, ellers hvert ${Math.round(idle / 60)}. min (i ${minutes} min).`);
+  let on = await isLive(channel);
+  let checked = Date.now();
+  if (on) console.log(`[${stamp()}] ${channel} er live – strømmemodus.`);
+  let ok = 0, fails = 0;
+  while (Date.now() < end) {
+    let wait;
+    try {
+      await syncOnce(cfg, { dry });
+      ok++;
+      fails = 0;
+      wait = (on ? live : idle) * 1000;
+    } catch (e) {
+      if (e.fatal) throw e;
+      fails++;
+      const rate = /429|rate/i.test(String(e?.message));
+      wait = Math.min(600_000, (rate ? 60_000 : live * 1000) * 2 ** Math.min(4, fails - 1));
+      console.log(`[${stamp()}] Feil: ${e.message} – prøver igjen om ${Math.round(wait / 1000)} s`);
+    }
+    // Vent, men se etter stream-start hvert minutt (og etter stream-slutt hvert 2. minutt).
+    const until = Math.min(end, Date.now() + wait);
+    while (Date.now() < until) {
+      await sleep(Math.min(60_000, until - Date.now()));
+      if (Date.now() - checked < (on ? 120_000 : 55_000)) continue;
+      checked = Date.now();
+      const now = await isLive(channel);
+      if (now !== on) {
+        console.log(`[${stamp()}] ${channel} ${now ? 'er live – strømmemodus' : 'er ikke live lenger – rolig modus'}.`);
+        on = now;
+        if (now) break;
+      }
+    }
+  }
+  if (!ok) throw new Error('Ingen sjekk lyktes i vakta – se feilmeldingene over.');
+  console.log(`[${stamp()}] Vakt ferdig (${ok} vellykkede sjekker). Workflowen starter en ny vakt.`);
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const arg = (name, def) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : def; };
@@ -184,6 +232,10 @@ async function main() {
   if (!cfg.url) throw new Error('Fant ikke Supabase-adressen (SUPABASE_URL eller public/supabase-config.json).');
   const auto = argv.includes('--auto');
   const channel = process.env.TWITCH_KANAL || 'thorsno';
+  if (argv.includes('--vakt')) {
+    await vakt(cfg, { live: live || 30, idle: Math.max(60, Number(arg('--hvile', 300)) || 300), minutes, channel, dry });
+    return;
+  }
   if (auto && !(await isLive(channel))) {
     console.log(`[${stamp()}] ${channel} er ikke live – én vanlig sjekk.`);
     await syncOnce(cfg, { dry });
