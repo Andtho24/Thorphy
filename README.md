@@ -186,3 +186,17 @@ Siden har fire moduser, og velger selv:
 ## Totalscore
 
 Totalscore er snittet av de fem kategoriene. Når hver kategori går i 0,5-steg, blir snittet alltid et helt tidels tall, så én desimal (f.eks. 8,7) er nøyaktig.
+
+## PSN-trofésynk (automatisk)
+
+`scripts/psn-sync.mjs` henter trofé-progresjonen fra PlayStation Network og oppdaterer spillet med status «Spiller nå» i Supabase. Overlayet (`overlay.html`) og nettsiden oppdaterer seg selv.
+
+**Oppsett (én gang):** legg inn to hemmeligheter under *Settings › Secrets and variables › Actions*:
+
+- `PSN_NPSSO`: logg inn på playstation.com, åpne https://ca.account.sony.com/api/v1/ssocookie og kopier verdien til `npsso` (64 tegn). Behandle den som et passord. Den må fornyes ca. hver 2. måned.
+- `SUPABASE_SERVICE_KEY`: Supabase › Project Settings › API keys › *secret*/*service_role*-nøkkelen.
+
+**Bruk:**
+
+- Bakgrunn: sjekker automatisk ca. hvert 15. minutt.
+- Strømmemodus: *Actions › PSN-trofésynk › Run workflow*. Sjekker hvert 30. sekund i opptil 5 timer.
