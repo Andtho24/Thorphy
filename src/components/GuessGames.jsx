@@ -131,7 +131,7 @@ function GuessGame({ id, name, icon: Icon, build, steps, nextLabel, stepLabel, f
   });
 
   const squares = results.map((p) => square(p, steps)).join('');
-  const shareText = `Thorphy · ${name}${round.kind === 'daily' ? ` (${todayLabel()})` : ''}\n${score}/${max} poeng ${squares}`;
+  const shareText = `Thorsno · ${name}${round.kind === 'daily' ? ` (${todayLabel()})` : ''}\n${score}/${max} poeng ${squares}`;
 
   if (done) {
     return (

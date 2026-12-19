@@ -12,13 +12,20 @@ export const NAV = [
 ];
 export const VIEW_HASH = { ...Object.fromEntries(NAV.map((n) => [n.id, n.href])), wrapped: '#wrapped' };
 
+/** Krystall-T-en fra logoen (samme som i logopakken). */
+export function CrystalT({ className = '' }) {
+  return (
+    <svg viewBox="6 24 188 170" className={className} aria-hidden="true">
+      <polygon points="16.0,34.0 184.0,34.0 158.0,60.0 42.0,60.0" fill="#c1f6fc" /><polygon points="184.0,34.0 184.0,86.0 158.0,60.0" fill="#085369" /><polygon points="184.0,86.0 126.0,86.0 100.0,60.0 158.0,60.0" fill="#072c3a" /><polygon points="126.0,86.0 126.0,158.0 100.0,158.0 100.0,60.0" fill="#085369" /><polygon points="126.0,158.0 100.0,184.0 100.0,158.0" fill="#072b38" /><polygon points="100.0,184.0 74.0,158.0 100.0,158.0" fill="#085b72" /><polygon points="74.0,158.0 74.0,86.0 100.0,60.0 100.0,158.0" fill="#1ecae6" /><polygon points="74.0,86.0 16.0,86.0 42.0,60.0 100.0,60.0" fill="#072c3a" /><polygon points="16.0,86.0 16.0,34.0 42.0,60.0" fill="#1ecae6" /><polyline points="42,60 100,60 158,60" fill="none" stroke="#e0fdff" strokeWidth="1.2" opacity=".55" /><line x1="100" y1="60" x2="100" y2="158" stroke="#e0fdff" strokeWidth="1.2" opacity=".35" />
+    </svg>
+  );
+}
+
 export function BrandMark({ size = 'md' }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <span className={`grid place-items-center rounded-lg bg-cyan-400 text-ink-950 ${size === 'lg' ? 'h-10 w-10' : 'h-9 w-9'}`}>
-        <Trophy size={size === 'lg' ? 21 : 19} strokeWidth={2.4} />
-      </span>
-      <span className="font-display text-xl font-bold tracking-tight text-white">{BRAND}</span>
+    <span className="flex items-center gap-2">
+      <CrystalT className={`drop-shadow-[0_0_10px_rgba(34,211,238,0.35)] ${size === 'lg' ? 'h-10 w-11' : 'h-8 w-9'}`} />
+      <span className={`font-logo uppercase tracking-[0.06em] text-white ${size === 'lg' ? 'text-2xl' : 'text-xl'}`}>{BRAND}</span>
     </span>
   );
 }

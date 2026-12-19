@@ -94,7 +94,7 @@ function Intro({ w, years, year, setYear }) {
   return (
     <div className="relative grid flex-1 place-items-center text-center">
       <div>
-        <Kicker>Thorphy Wrapped</Kicker>
+        <Kicker>Thorsno Wrapped</Kicker>
         <Big className="wrapped-gradient mt-2 text-[clamp(6rem,24vmin,17rem)] text-transparent">{year}</Big>
         <Line delay={350} className="mt-4">
           {yearIsOver(year) ? 'Året i spill, oppsummert' : 'Året så langt, oppsummert'} for {CHANNEL.name}
@@ -411,7 +411,7 @@ function MonthsSlide({ w }) {
 
 function SummarySlide({ w, shareUrl, onRestart, onClose }) {
   const text = [
-    `Thorphy Wrapped ${w.year}`,
+    `Thorsno Wrapped ${w.year}`,
     `🎮 ${w.count} spill fullført`,
     `⏱️ ${fmtInt(w.hours)} timer`,
     `🏆 ${w.plats.length} Platinum`,
@@ -431,7 +431,7 @@ function SummarySlide({ w, shareUrl, onRestart, onClose }) {
       <div className="rise w-full max-w-5xl overflow-hidden rounded-[2rem] bg-gradient-to-br from-ink-800 via-ink-850 to-ink-950 p-5 shadow-[0_40px_120px_-40px_rgba(34,211,238,.35)] ring-1 ring-inset ring-white/10 sm:p-8">
         <div className="grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:items-center">
           <div>
-            <p className="text-sm font-bold uppercase tracking-[0.28em] text-cyan-300">Thorphy Wrapped</p>
+            <p className="text-sm font-bold uppercase tracking-[0.28em] text-cyan-300">Thorsno Wrapped</p>
             <p className="wrapped-gradient font-display text-[clamp(4rem,12vmin,7rem)] font-extrabold leading-none text-transparent">{w.year}</p>
             <dl className="mt-6 grid grid-cols-2 gap-3">
               {stats.map(([label, value], i) => (
@@ -595,7 +595,7 @@ export default function Wrapped({ games, shareUrl, onClose }) {
       tabIndex={-1}
       role="dialog"
       aria-modal="true"
-      aria-label={`Thorphy Wrapped ${year}`}
+      aria-label={`Thorsno Wrapped ${year}`}
       style={coverVars(accent)}
       className="fixed inset-0 z-[60] overflow-hidden bg-ink-950 text-white outline-none"
     >
@@ -626,7 +626,7 @@ export default function Wrapped({ games, shareUrl, onClose }) {
         </div>
         <div className="mt-3 flex items-center justify-between gap-2">
           <span className="font-display text-sm font-bold text-slate-300">
-            <span className="hidden sm:inline">Thorphy Wrapped </span>
+            <span className="hidden sm:inline">Thorsno Wrapped </span>
             {year} · {Math.min(i, last) + 1}/{slides.length}
           </span>
           <span className="flex gap-1.5">
@@ -683,7 +683,7 @@ export function WrappedBanner({ games, onOpen }) {
   if (!w.count) return null;
   const covers = w.done.slice(-3).reverse();
   return (
-    <section className="wrap pt-10" aria-label={`Thorphy Wrapped ${year}`}>
+    <section className="wrap pt-10" aria-label={`Thorsno Wrapped ${year}`}>
       <button
         type="button"
         onClick={onOpen}
@@ -703,7 +703,7 @@ export function WrappedBanner({ games, onOpen }) {
         </span>
         <span className="relative min-w-0 flex-1">
           <span className="block text-[13px] font-bold uppercase tracking-[0.22em] text-cyan-300">{yearIsOver(year) ? 'Årsoppsummering' : 'Året så langt'}</span>
-          <span className="mt-1 block font-display text-2xl font-bold text-white sm:text-3xl">Thorphy Wrapped {year}</span>
+          <span className="mt-1 block font-display text-2xl font-bold text-white sm:text-3xl">Thorsno Wrapped {year}</span>
           <span className="mt-1 block text-[15px] text-slate-300">
             {w.count} spill fullført, {fmtInt(w.hours)} timer og {w.plats.length} Platinum.
           </span>

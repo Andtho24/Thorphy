@@ -15,6 +15,7 @@ export default {
         },
       },
       fontFamily: {
+        logo: ['"Russo One"', 'Sora', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         display: ['Sora', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
         sans: ['Inter', 'ui-sans-serif', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
       },
