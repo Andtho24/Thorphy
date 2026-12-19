@@ -8,9 +8,12 @@ import { totalScore } from './format';
 
 const yearOf = (g) => (g.status === 'completed' && g.completedDate ? Number(g.completedDate.slice(0, 4)) : null);
 
-/** Årene som har minst ett fullført spill, nyeste først. */
+/** Første år med Wrapped (2026 var bare noen få dager med logg). */
+export const WRAPPED_FROM = 2027;
+
+/** Årene som har minst ett fullført spill, nyeste først (fra WRAPPED_FROM). */
 export function wrappedYears(games) {
-  return [...new Set(games.map(yearOf).filter(Boolean))].sort((a, b) => b - a);
+  return [...new Set(games.map(yearOf).filter((y) => y && y >= WRAPPED_FROM))].sort((a, b) => b - a);
 }
 
 /** Året som vises som standard: fjoråret i januar og februar, ellers i år (eller siste år med data). */
@@ -19,6 +22,9 @@ export function defaultWrappedYear(games, now = new Date()) {
   const years = wrappedYears(games);
   return years.includes(wanted) || !years.length ? wanted : years[0];
 }
+
+/** Vises Wrapped i det hele tatt nå? Først når standardåret er WRAPPED_FROM eller senere. */
+export const wrappedAvailable = (games, now = new Date()) => defaultWrappedYear(games, now) >= WRAPPED_FROM;
 
 /** Er året ferdig (eller nesten: desember regnes som ferdig)? */
 export const yearIsOver = (year, now = new Date()) => year < now.getFullYear() || (year === now.getFullYear() && now.getMonth() === 11);

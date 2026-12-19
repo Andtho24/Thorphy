@@ -5,6 +5,7 @@ import TrophyShelf from './components/TrophyShelf';
 import TestLab, { TESTLAB } from './components/TestLab';
 import GameTheme from './components/GameTheme';
 import Wrapped, { WrappedBanner } from './components/Wrapped';
+import { wrappedAvailable } from './lib/wrapped';
 import NowPlaying from './components/NowPlaying';
 import GameLibrary from './components/GameLibrary';
 import GameDetail from './components/GameDetail';
@@ -755,7 +756,7 @@ export default function App() {
         )}
       </main>
 
-      {view === 'wrapped' && !booting && (
+      {view === 'wrapped' && !booting && wrappedAvailable(games) && (
         <Wrapped
           games={games}
           shareUrl={backend.mode === 'claude' ? '' : `${window.location.origin}${window.location.pathname}`}

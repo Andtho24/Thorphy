@@ -5,7 +5,7 @@ import { PlatinumIcon } from './Platinum';
 import { Confetti, ShareButton } from './miniShared';
 import { CYAN } from '../lib/coverColor';
 import { MONTH_NAMES, fmtHours, fmtInt, fmtScore, scoreLabel } from '../lib/format';
-import { computeWrapped, defaultWrappedYear, wrappedYears, yearIsOver } from '../lib/wrapped';
+import { computeWrapped, defaultWrappedYear, wrappedYears, yearIsOver, WRAPPED_FROM } from '../lib/wrapped';
 import { CHANNEL } from '../lib/constants';
 
 const AUTO_MS = 8000;
@@ -680,7 +680,7 @@ export default function Wrapped({ games, shareUrl, onClose }) {
 export function WrappedBanner({ games, onOpen }) {
   const year = defaultWrappedYear(games);
   const w = useMemo(() => computeWrapped(games, year), [games, year]);
-  if (!w.count) return null;
+  if (year < WRAPPED_FROM || !w.count) return null;
   const covers = w.done.slice(-3).reverse();
   return (
     <section className="wrap pt-10" aria-label={`Thorsno Wrapped ${year}`}>
