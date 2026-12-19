@@ -6,7 +6,7 @@
 <!--
   OBS-overlay: viser spillet med status «playing» i Thorphy og trofé-progresjonen.
   Legg til som nettleserkilde i OBS (bredde 680, høyde 190).
-  Valg i adressen:  ?demo=1  (testdata som teller opp)   ?skala=1.25  (større)   ?sek=30  (oppdatering, sekunder)
+  Valg i adressen:  ?demo=1  (testdata som teller opp)   ?skala=1.25  (større)   ?sek=10  (oppdatering, sekunder)
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Chakra+Petch:wght@500;600&display=swap">
@@ -79,7 +79,7 @@
 (() => {
   const qs = new URLSearchParams(location.search);
   const DEMO = qs.has('demo');
-  const SEK = Math.max(10, Number(qs.get('sek')) || 30);
+  const SEK = Math.max(5, Number(qs.get('sek')) || 10);
   const SKALA = Number(qs.get('skala')) || 1;
   document.getElementById('wrap').style.transform = `scale(${SKALA})`;
 

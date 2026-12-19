@@ -1,0 +1,44 @@
+name: PSN-trofésynk
+
+on:
+  # Bakgrunn: sjekk omtrent hvert 15. minutt
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  # Strømmemodus: trykk «Run workflow» når du går live
+  workflow_dispatch:
+    inputs:
+      minutter:
+        description: 'Hvor lenge strømmemodus skal kjøre (minutter, maks 340)'
+        default: '300'
+      intervall:
+        description: 'Sekunder mellom hver sjekk (minst 15)'
+        default: '30'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psn-sync-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Synk trofeer fra PSN
+        env:
+          PSN_NPSSO: ${{ secrets.PSN_NPSSO }}
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            node scripts/psn-sync.mjs --live "${{ inputs.intervall }}" --minutter "${{ inputs.minutter }}"
+          else
+            node scripts/psn-sync.mjs
+          fi

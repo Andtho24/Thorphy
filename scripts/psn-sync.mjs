@@ -1,0 +1,185 @@
+/*
+ * PSN-synk: henter trofé-progresjonen din fra PlayStation Network og oppdaterer
+ * spillet med status «playing» i Thorphy (Supabase). Overlayet og nettsiden
+ * oppdaterer seg selv når tallene endrer seg.
+ *
+ * Miljøvariabler (legges inn som hemmeligheter i GitHub, aldri i koden):
+ *   PSN_NPSSO             64-tegns token fra https://ca.account.sony.com/api/v1/ssocookie
+ *   SUPABASE_SERVICE_KEY  «service_role»/«secret»-nøkkelen fra Supabase (Project Settings › API)
+ *   SUPABASE_URL          valgfri – hentes ellers fra public/supabase-config.json
+ *
+ * Bruk:
+ *   node scripts/psn-sync.mjs                      én sjekk
+ *   node scripts/psn-sync.mjs --live 30 --minutter 300   sjekk hvert 30. sekund i 5 timer (strømmemodus)
+ *   node scripts/psn-sync.mjs --test               vis hva som ville blitt oppdatert, uten å skrive
+ */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import {
+  exchangeNpssoForAccessCode,
+  exchangeAccessCodeForAuthTokens,
+  exchangeRefreshTokenForAuthTokens,
+  getUserTitles,
+} from 'psn-api';
+
+/* ---------- tittel-matching ---------- */
+const STOP = new Set(['ps4', 'ps5', 'trophies', 'trophy', 'the', 'and']);
+
+export function norm(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/[™®©]/g, '')
+    .replace(/&/g, ' and ')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9æøå]+/g, ' ')
+    .split(' ')
+    .filter((w) => w && !STOP.has(w))
+    .join(' ');
+}
+
+export function score(a, b) {
+  const x = norm(a), y = norm(b);
+  if (!x || !y) return 0;
+  if (x === y) return 1;
+  if (x.includes(y) || y.includes(x)) return 0.9;
+  const A = new Set(x.split(' ')), B = new Set(y.split(' '));
+  let inter = 0;
+  for (const w of A) if (B.has(w)) inter++;
+  return inter / (A.size + B.size - inter);
+}
+
+/** Beste PSN-tittel for et Thorphy-spill, eller null hvis ingen er nær nok. */
+export function bestMatch(title, psnTitles, min = 0.6) {
+  let best = null;
+  for (const t of psnTitles) {
+    const s = score(title, t.trophyTitleName);
+    if (s < min) continue;
+    const newer = best && s === best.s && t.lastUpdatedDateTime > best.t.lastUpdatedDateTime;
+    if (!best || s > best.s || newer) best = { s, t };
+  }
+  return best?.t || null;
+}
+
+export function counts(t) {
+  const sum = (c) => (c?.bronze || 0) + (c?.silver || 0) + (c?.gold || 0) + (c?.platinum || 0);
+  return { earned: sum(t.earnedTrophies), total: sum(t.definedTrophies), platinum: t.earnedTrophies?.platinum === 1 };
+}
+
+/* ---------- oppsett ---------- */
+function config() {
+  let url = process.env.SUPABASE_URL;
+  if (!url) {
+    try {
+      url = JSON.parse(readFileSync(new URL('../public/supabase-config.json', import.meta.url))).url;
+    } catch {
+      /* håndteres under */
+    }
+  }
+  return {
+    npsso: (process.env.PSN_NPSSO || '').trim(),
+    key: (process.env.SUPABASE_SERVICE_KEY || '').trim(),
+    url: String(url || '').trim().replace(/\/$/, ''),
+  };
+}
+
+/* ---------- PSN-innlogging (fornyes automatisk med refresh-token) ---------- */
+let tokens = null;
+async function auth(npsso) {
+  const now = Date.now();
+  if (tokens && now < tokens.expiresAt - 60_000) return tokens.accessToken;
+  let r;
+  if (tokens?.refreshToken && now < tokens.refreshExpiresAt - 60_000) {
+    r = await exchangeRefreshTokenForAuthTokens(tokens.refreshToken);
+  } else {
+    try {
+      r = await exchangeAccessCodeForAuthTokens(await exchangeNpssoForAccessCode(npsso));
+    } catch (e) {
+      const err = new Error('PSN-innloggingen feilet. NPSSO-tokenet har trolig utløpt (varer ca. 2 måneder). ' +
+        'Hent et nytt på https://ca.account.sony.com/api/v1/ssocookie og oppdater hemmeligheten PSN_NPSSO i GitHub.');
+      err.fatal = true; err.cause = e; throw err;
+    }
+  }
+  tokens = {
+    accessToken: r.accessToken,
+    refreshToken: r.refreshToken,
+    expiresAt: now + (r.expiresIn || 3600) * 1000,
+    refreshExpiresAt: now + (r.refreshTokenExpiresIn || 5_000_000) * 1000,
+  };
+  return tokens.accessToken;
+}
+
+/* ---------- Supabase ---------- */
+async function sb(cfg, path, opts = {}) {
+  const res = await fetch(`${cfg.url}/rest/v1/${path}`, {
+    ...opts,
+    headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal', ...(opts.headers || {}) },
+  });
+  if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
+  return res.status === 204 ? null : res.json();
+}
+
+/* ---------- én runde ---------- */
+const stamp = () => new Date().toLocaleTimeString('nb-NO', { timeZone: 'Europe/Oslo' });
+
+export async function syncOnce(cfg, { dry = false } = {}) {
+  const games = await sb(cfg, 'games?status=eq.playing&select=id,title,trophies_earned,trophies_total,platinum');
+  if (!games?.length) { console.log(`[${stamp()}] Ingen spill har status «Spiller nå» i Thorphy.`); return 0; }
+  const accessToken = await auth(cfg.npsso);
+  const { trophyTitles = [] } = await getUserTitles({ accessToken }, 'me', { limit: 60 });
+  let changed = 0;
+  for (const g of games) {
+    const t = bestMatch(g.title, trophyTitles);
+    if (!t) { console.log(`[${stamp()}] Fant ikke «${g.title}» blant PSN-spillene dine (ingen trofeer ennå, eller annet navn).`); continue; }
+    const c = counts(t);
+    const same = c.earned === g.trophies_earned && c.total === g.trophies_total && c.platinum === !!g.platinum;
+    if (same) { console.log(`[${stamp()}] ${g.title}: ${c.earned}/${c.total} (uendret)`); continue; }
+    console.log(`[${stamp()}] ${g.title}: ${g.trophies_earned ?? 0}/${g.trophies_total ?? 0} → ${c.earned}/${c.total}${c.platinum ? ' · PLATINUM!' : ''}  (PSN: «${t.trophyTitleName}»)`);
+    if (!dry) {
+      await sb(cfg, `games?id=eq.${encodeURIComponent(g.id)}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ trophies_earned: c.earned, trophies_total: c.total, platinum: c.platinum, updated_at: Date.now() }),
+      });
+    }
+    changed++;
+  }
+  return changed;
+}
+
+/* ---------- kjøring ---------- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function main() {
+  const argv = process.argv.slice(2);
+  const arg = (name, def) => { const i = argv.indexOf(name); return i >= 0 && argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : def; };
+  const live = argv.includes('--live') ? Math.max(15, Number(arg('--live', 30)) || 30) : 0;
+  const minutes = Number(arg('--minutter', 300)) || 300;
+  const dry = argv.includes('--test');
+  const cfg = config();
+  if (!cfg.npsso || !cfg.key) {
+    console.log('PSN-synk er ikke satt opp ennå: legg inn hemmelighetene PSN_NPSSO og SUPABASE_SERVICE_KEY i GitHub. Hopper over.');
+    return;
+  }
+  if (!cfg.url) throw new Error('Fant ikke Supabase-adressen (SUPABASE_URL eller public/supabase-config.json).');
+  if (!live) { await syncOnce(cfg, { dry }); return; }
+
+  console.log(`Strømmemodus: sjekker PSN hvert ${live}. sekund i ${minutes} minutter.`);
+  const end = Date.now() + minutes * 60_000;
+  let wait = live * 1000;
+  while (Date.now() < end) {
+    try {
+      await syncOnce(cfg, { dry });
+      wait = live * 1000;
+    } catch (e) {
+      if (e.fatal) throw e;
+      const rate = /429|rate/i.test(String(e?.message));
+      wait = Math.min(300_000, rate ? wait * 2 : live * 1000);
+      console.log(`[${stamp()}] Feil: ${e.message}${rate ? ` – venter ${Math.round(wait / 1000)} s` : ''}`);
+    }
+    await sleep(wait);
+  }
+  console.log('Strømmemodus ferdig.');
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  main().catch((e) => { console.error(e.message); process.exit(e.fatal ? 2 : 1); });
+}
