@@ -125,7 +125,8 @@ function PlatinumSlot({ game, index, cols, hidden, onInspect }) {
           <SharpCover
             cover={game.cover}
             title={game.title}
-            className="absolute bottom-1 left-[calc(50%-4.6rem)] w-[4.25rem] -rotate-[9deg] rounded-lg shadow-[0_10px_24px_-8px_rgba(0,0,0,.9)] ring-1 ring-white/15 transition duration-300 group-hover:-rotate-[13deg] sm:left-[calc(50%-5.2rem)] sm:w-[5rem]"
+            angle={-9}
+            className="absolute bottom-1 left-[calc(50%-4.6rem)] w-[4.25rem] transition duration-300 group-hover:-rotate-[4deg] sm:left-[calc(50%-5.2rem)] sm:w-[5rem]"
           />
           <span
             ref={trophyRef}

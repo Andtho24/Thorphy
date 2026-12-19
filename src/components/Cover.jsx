@@ -101,56 +101,126 @@ export default function Cover({ cover, title, alt = '', className = '', imgClass
  * størrelse, i stedet for at nettleseren krymper et stort bilde mens det roteres (det blir uskarpt).
  * Det vanlige coveret ligger under som reserve til lerretet er klart.
  */
-export function SharpCover({ cover, title, className = '' }) {
+/**
+ * Skarpt cover til små, vippede visninger (trofehylla). Coveret tegnes ferdig rotert rett inn i et
+ * lerret med nøyaktig skjermens pikselstørrelse, så nettleseren verken skalerer eller roterer bildet
+ * (det er det som gjorde det uskarpt). Avrundede hjørner, tynn kant og skygge tegnes i samme lerret.
+ * angle: vinkel i grader (negativ = mot klokka). radius: hjørneradius i CSS-px.
+ */
+export function SharpCover({ cover, title, className = '', angle = 0, radius = 8 }) {
   const src = useCoverSrc(cover, title);
+  const boxRef = useRef(null);
   const canvasRef = useRef(null);
   const [ready, setReady] = useState(false);
+  const [dpr, setDpr] = useState(() => (typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1));
+
+  // Tegn på nytt hvis skjermens pikseltetthet endres (zoom, flytting mellom skjermer)
+  useEffect(() => {
+    const mq = window.matchMedia(`(resolution: ${dpr}dppx)`);
+    const on = () => setDpr(window.devicePixelRatio || 1);
+    mq.addEventListener?.('change', on);
+    return () => mq.removeEventListener?.('change', on);
+  }, [dpr]);
 
   useEffect(() => {
+    const box = boxRef.current;
     const canvas = canvasRef.current;
-    if (!canvas || !src) return undefined;
+    if (!box || !canvas || !src) return undefined;
     let alive = true;
     setReady(false);
     const img = new Image();
     img.decoding = 'async';
-    img.onload = () => {
+    if (/^https?:/i.test(src) && !src.startsWith(window.location.origin)) img.crossOrigin = 'anonymous';
+    const draw = () => {
       if (!alive || !img.naturalWidth) return;
-      const css = canvas.offsetWidth || 80; // uten rotasjon (getBoundingClientRect blir for stor når coveret vippes)
-      const target = Math.max(32, Math.round(css * Math.min(3, window.devicePixelRatio || 1) * 1.25));
-      // Halver i steg til vi er nær målet, så hvert steg bruker god utjevning.
+      const cw = box.offsetWidth || 80;
+      const ch = box.offsetHeight || cw;
+      const k = Math.min(3, dpr);
+      const a = (angle * Math.PI) / 180;
+      const pad = 18; // plass til skygge og roterte hjørner (CSS-px)
+      const bw = Math.abs(cw * Math.cos(a)) + Math.abs(ch * Math.sin(a)) + pad * 2;
+      const bh = Math.abs(cw * Math.sin(a)) + Math.abs(ch * Math.cos(a)) + pad * 2;
+      const W = Math.round(bw * k);
+      const H = Math.round(bh * k);
+      // 1) Skaler coveret ned i halveringssteg til nøyaktig målstørrelse (god utjevning)
+      const tw = Math.round(cw * k);
+      const th = Math.round(ch * k);
+      let source = img;
       let w = img.naturalWidth;
       let h = img.naturalHeight;
-      let source = img;
-      while (w / 2 >= target) {
+      while (w / 2 >= tw && h / 2 >= th) {
         const step = document.createElement('canvas');
         step.width = Math.round(w / 2);
         step.height = Math.round(h / 2);
         const sc = step.getContext('2d');
         sc.imageSmoothingQuality = 'high';
         sc.drawImage(source, 0, 0, step.width, step.height);
-        source = step;
-        w = step.width;
-        h = step.height;
+        source = step; w = step.width; h = step.height;
       }
-      const size = Math.min(w, target);
-      canvas.width = size;
-      canvas.height = Math.round((size * h) / w);
+      const flat = document.createElement('canvas');
+      flat.width = tw; flat.height = th;
+      const fc = flat.getContext('2d');
+      fc.imageSmoothingQuality = 'high';
+      // fyll som object-fit: cover
+      const s = Math.max(tw / w, th / h);
+      fc.drawImage(source, (tw - w * s) / 2, (th - h * s) / 2, w * s, h * s);
+      // 2) Lett skjerping (små bilder blir ellers myke)
+      try {
+        const id = fc.getImageData(0, 0, tw, th);
+        const d = id.data;
+        const o = new Uint8ClampedArray(d);
+        const amt = 0.22;
+        for (let y = 1; y < th - 1; y++) {
+          for (let x = 1; x < tw - 1; x++) {
+            const i = (y * tw + x) * 4;
+            for (let c = 0; c < 3; c++) {
+              const v = o[i + c] * (1 + 4 * amt) - amt * (o[i - 4 + c] + o[i + 4 + c] + o[i - tw * 4 + c] + o[i + tw * 4 + c]);
+              d[i + c] = v;
+            }
+          }
+        }
+        fc.putImageData(id, 0, 0);
+      } catch {
+        /* bilde fra annet domene uten CORS: hopp over skjerping */
+      }
+      // 3) Tegn ferdig rotert med skygge, avrundede hjørner og tynn kant
+      canvas.width = W; canvas.height = H;
+      canvas.style.width = `${W / k}px`;
+      canvas.style.height = `${H / k}px`;
       const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, W, H);
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      ctx.translate(W / 2, H / 2);
+      ctx.rotate(a);
+      const r = radius * k;
+      const rect = () => { ctx.beginPath(); ctx.roundRect(-tw / 2, -th / 2, tw, th, r); };
+      ctx.save();
+      ctx.shadowColor = 'rgba(0,0,0,.9)'; ctx.shadowBlur = 16 * k; ctx.shadowOffsetY = 8 * k;
+      rect(); ctx.fillStyle = '#000'; ctx.fill();
+      ctx.restore();
+      ctx.save(); rect(); ctx.clip(); ctx.drawImage(flat, -tw / 2, -th / 2); ctx.restore();
+      rect(); ctx.lineWidth = Math.max(1, k); ctx.strokeStyle = 'rgba(255,255,255,.15)'; ctx.stroke();
       setReady(true);
     };
+    img.onload = draw;
+    img.onerror = () => { if (alive) setReady(false); };
     img.src = src;
     return () => {
       alive = false;
       img.onload = null;
     };
-  }, [src]);
+  }, [src, angle, radius, dpr]);
 
   return (
-    <span className={`relative block overflow-hidden ${className}`}>
-      <Cover cover={cover} title={title} className={ready ? 'invisible' : ''} />
-      <canvas ref={canvasRef} aria-hidden="true" className={`absolute inset-0 h-full w-full ${ready ? '' : 'invisible'}`} />
+    <span ref={boxRef} className={`relative block ${className}`}>
+      <span className={`block overflow-hidden ${ready ? 'invisible' : ''}`} style={{ borderRadius: radius, transform: `rotate(${angle}deg)` }}>
+        <Cover cover={cover} title={title} />
+      </span>
+      <canvas
+        ref={canvasRef}
+        aria-hidden="true"
+        className={`pointer-events-none absolute left-1/2 top-1/2 max-w-none -translate-x-1/2 -translate-y-1/2 ${ready ? '' : 'invisible'}`}
+      />
     </span>
   );
 }
