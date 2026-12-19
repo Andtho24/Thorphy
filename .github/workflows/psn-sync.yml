@@ -4,7 +4,7 @@ on:
   # Hvert 5. minutt: er du live på Twitch, startes strømmemodus automatisk (sjekk hvert 30. sek
   # til streamen slutter). Ellers gjøres én vanlig sjekk.
   schedule:
-    - cron: '2-59/5 * * * *'
+    - cron: '*/5 * * * *'
   # Manuell strømmemodus: «Run workflow» (trengs ikke lenger, men kan brukes for å starte med en gang)
   workflow_dispatch:
     inputs:
