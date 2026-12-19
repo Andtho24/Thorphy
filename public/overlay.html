@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="nb">
+<head>
+<meta charset="utf-8">
+<title>Thorsno – overlay</title>
+<!--
+  OBS-overlay: viser spillet med status «playing» i Thorphy og trofé-progresjonen.
+  Legg til som nettleserkilde i OBS (bredde 680, høyde 190).
+  Valg i adressen:  ?demo=1  (testdata som teller opp)   ?skala=1.25  (større)   ?sek=30  (oppdatering, sekunder)
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Russo+One&family=Chakra+Petch:wght@500;600&display=swap">
+<style>
+  :root { --cy: #22d3ee; --cy2: #0891b2; --ink: #07090c; --plat: #e6f4fb; }
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: 'Chakra Petch', sans-serif; }
+  #wrap { position: absolute; left: 14px; top: 34px; transform-origin: 0 0; }
+  .card { position: relative; width: 640px; height: 124px; opacity: 0; transform: translateX(-30px); transition: opacity .6s, transform .6s cubic-bezier(.2,.9,.2,1); }
+  .card.on { opacity: 1; transform: none; }
+  .glass { position: absolute; inset: 0; clip-path: polygon(30px 0, 100% 0, calc(100% - 30px) 100%, 0 100%);
+           background: linear-gradient(115deg, rgba(14,40,50,.92), rgba(7,9,12,.9) 45%, rgba(10,26,34,.92)); overflow: hidden; }
+  .glass svg.facets { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .glint { position: absolute; top: -20%; bottom: -20%; width: 180px; left: -260px;
+           background: linear-gradient(100deg, transparent, rgba(165,243,252,.22), transparent); transform: skewX(-22deg);
+           animation: glint 11s ease-in-out infinite; }
+  @keyframes glint { 0%, 70% { left: -260px; } 88%, 100% { left: 760px; } }
+  svg.frame { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  .cover { position: absolute; left: 0; top: 0; bottom: 0; width: 120px;
+           clip-path: polygon(30px 0, 100% 0, calc(100% - 30px) 100%, 0 100%); background: linear-gradient(140deg, #a5f3fc, var(--cy) 55%, var(--cy2)); }
+  .cover.t { background: linear-gradient(140deg, #0e3542, #05121a); }
+  .cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .cover svg { position: absolute; left: 50%; top: 50%; width: 58px; height: 58px; transform: translate(-45%, -50%); }
+  .tab { position: absolute; left: 132px; top: -24px; height: 22px; padding: 0 16px 0 14px; display: flex; align-items: center;
+         background: linear-gradient(90deg, #a5f3fc, var(--cy)); color: var(--ink); font-weight: 600; font-size: 12px; letter-spacing: .32em;
+         clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%); }
+  .title { position: absolute; left: 124px; right: 54px; top: 20px; font-family: 'Russo One', sans-serif; font-size: 27px; color: #fff;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .01em; }
+  .row { position: absolute; left: 114px; right: 50px; top: 70px; display: flex; align-items: center; gap: 16px; }
+  .bar { position: relative; flex: 1; height: 14px; transform: skewX(-22deg); background: rgba(34,211,238,.12);
+         box-shadow: inset 0 0 0 1px rgba(34,211,238,.45); overflow: hidden; }
+  .fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; transition: width 1.4s cubic-bezier(.2,.9,.2,1);
+          background: linear-gradient(90deg, var(--cy2), var(--cy) 70%, #a5f3fc); box-shadow: 0 0 14px rgba(34,211,238,.6); }
+  .fill::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 22px, rgba(7,9,12,.35) 22px 24px); }
+  .count { font-family: 'Russo One', sans-serif; font-size: 22px; color: #fff; white-space: nowrap; display: flex; align-items: center; gap: 8px; }
+  .count small { font-family: 'Chakra Petch', sans-serif; font-weight: 600; font-size: 14px; color: var(--cy); letter-spacing: .08em; }
+  .count svg { width: 20px; height: 20px; }
+  .card.plat .fill { background: linear-gradient(90deg, #8fb6cc, var(--plat) 60%, #fff); box-shadow: 0 0 16px rgba(230,244,251,.7); }
+  .card.plat .count small { color: var(--plat); }
+  .pop { position: absolute; font-family: 'Russo One', sans-serif; font-size: 26px; color: #a5f3fc; text-shadow: 0 0 12px rgba(34,211,238,.9);
+         pointer-events: none; animation: pop 1.6s ease-out forwards; }
+  @keyframes pop { 0% { opacity: 0; transform: translateY(8px) scale(.6); } 15% { opacity: 1; transform: translateY(-6px) scale(1.15); }
+                   70% { opacity: 1; transform: translateY(-26px) scale(1); } 100% { opacity: 0; transform: translateY(-40px); } }
+  .shard { position: absolute; width: 10px; height: 10px; pointer-events: none; clip-path: polygon(50% 0, 100% 70%, 0 100%);
+           background: linear-gradient(#fff, var(--cy)); animation: fly .9s ease-out forwards; }
+  @keyframes fly { to { transform: translate(var(--dx), var(--dy)) rotate(var(--r)); opacity: 0; } }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div class="card" id="card">
+    <div class="glass"><svg class="facets" id="facets" viewBox="0 0 640 124" preserveAspectRatio="none"></svg><div class="glint"></div></div>
+    <div class="cover" id="cover"></div>
+    <svg class="frame" viewBox="0 0 640 124" preserveAspectRatio="none">
+      <polygon points="30,0 640,0 610,124 0,124" fill="none" stroke="#22d3ee" stroke-width="2"/>
+      <polyline points="120,0 90,124" fill="none" stroke="#e0fdff" stroke-width="2.5"/>
+      <polyline points="128,0 98,124" fill="none" stroke="#22d3ee" stroke-width="1.2" opacity=".7"/>
+      <line x1="560" y1="-8" x2="640" y2="-8" stroke="#22d3ee" stroke-width="3"/>
+      <line x1="0" y1="132" x2="80" y2="132" stroke="#22d3ee" stroke-width="3"/>
+    </svg>
+    <div class="tab" id="tab">SPILLER NÅ</div>
+    <div class="title" id="title"></div>
+    <div class="row">
+      <div class="bar"><div class="fill" id="fill"></div></div>
+      <div class="count" id="count"></div>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const qs = new URLSearchParams(location.search);
+  const DEMO = qs.has('demo');
+  const SEK = Math.max(10, Number(qs.get('sek')) || 30);
+  const SKALA = Number(qs.get('skala')) || 1;
+  document.getElementById('wrap').style.transform = `scale(${SKALA})`;
+
+  const T_SVG = `<svg viewBox="6 24 188 170"><polygon points="16,34 184,34 158,60 42,60" fill="#e0fdff"/><polygon points="184,34 184,86 158,60" fill="#0e7490"/>
+    <polygon points="184,86 126,86 100,60 158,60" fill="#155e75"/><polygon points="126,86 126,158 100,158 100,60" fill="#0e7490"/>
+    <polygon points="126,158 100,184 100,158" fill="#164e63"/><polygon points="100,184 74,158 100,158" fill="#0e7490"/>
+    <polygon points="74,158 74,86 100,60 100,158" fill="#22d3ee"/><polygon points="74,86 16,86 42,60 100,60" fill="#155e75"/>
+    <polygon points="16,86 16,34 42,60" fill="#67e8f9"/></svg>`;
+  const TROPHY = (c) => `<svg viewBox="0 0 24 24"><path fill="${c}" d="M6 3h12v2h3v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 15v3h3v3H8v-3h3v-3a5 5 0 0 1-3.7-3H7a4 4 0 0 1-4-4V5h3V3zm-1 4v1a2 2 0 0 0 2 2V7H5zm12 0v3a2 2 0 0 0 2-2V7h-2z"/></svg>`;
+
+  // facet pattern inside the glass
+  (function facets() {
+    const svg = document.getElementById('facets'); let s = 7;
+    const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    const gx = 14, gy = 3, P = [];
+    for (let j = 0; j <= gy; j++) for (let i = 0; i <= gx; i++)
+      P.push([i * 640 / gx + (i % gx ? (rnd() - .5) * 26 : 0), j * 124 / gy + (j % gy ? (rnd() - .5) * 20 : 0)]);
+    let out = '';
+    for (let j = 0; j < gy; j++) for (let i = 0; i < gx; i++) {
+      const a = j * (gx + 1) + i, b = a + 1, c = a + gx + 1, d = c + 1;
+      const tris = rnd() < .5 ? [[a, b, d], [a, d, c]] : [[a, b, c], [b, d, c]];
+      for (const t of tris) {
+        const o = (0.02 + rnd() * 0.09).toFixed(3);
+        out += `<polygon points="${t.map(k => P[k].join(',')).join(' ')}" fill="rgba(34,211,238,${o})" stroke="rgba(165,243,252,.14)" stroke-width="1"/>`;
+      }
+    }
+    svg.innerHTML = out;
+  })();
+
+  const card = document.getElementById('card'), fill = document.getElementById('fill'), countEl = document.getElementById('count');
+  let last = null;
+
+  function burst() {
+    const r = countEl.getBoundingClientRect(), w = document.getElementById('wrap').getBoundingClientRect();
+    const x = (r.left - w.left) / SKALA + 10, y = (r.top - w.top) / SKALA;
+    const p = document.createElement('div'); p.className = 'pop'; p.textContent = '+1';
+    p.style.left = (x + 20) + 'px'; p.style.top = (y - 18) + 'px'; card.appendChild(p); setTimeout(() => p.remove(), 1700);
+    for (let k = 0; k < 14; k++) {
+      const sh = document.createElement('div'); sh.className = 'shard';
+      const a = Math.random() * Math.PI * 2, d = 40 + Math.random() * 70;
+      sh.style.left = (x + 30) + 'px'; sh.style.top = (y + 10) + 'px';
+      sh.style.setProperty('--dx', Math.cos(a) * d + 'px'); sh.style.setProperty('--dy', Math.sin(a) * d + 'px');
+      sh.style.setProperty('--r', (Math.random() * 540 - 270) + 'deg'); card.appendChild(sh); setTimeout(() => sh.remove(), 950);
+    }
+  }
+
+  function render(g) {
+    if (!g) { card.classList.remove('on'); return; }
+    const earned = Number(g.trophies_earned) || 0, total = Number(g.trophies_total) || 0;
+    const plat = !!g.platinum || (total > 0 && earned >= total);
+    document.getElementById('title').textContent = g.title || '';
+    const cov = document.getElementById('cover');
+    const okCover = g.cover && /^(https?:|covers\/|data:image)/.test(g.cover);
+    if (okCover && cov.dataset.src !== g.cover) {
+      cov.dataset.src = g.cover; cov.classList.remove('t'); cov.innerHTML = `<img src="${g.cover}" alt="" onerror="this.parentNode.classList.add('t');this.parentNode.innerHTML=window.__T">`;
+    } else if (!okCover && cov.dataset.src !== '') { cov.dataset.src = ''; cov.classList.add('t'); cov.innerHTML = T_SVG; }
+    card.classList.toggle('plat', plat);
+    document.getElementById('tab').textContent = plat ? 'PLATINUM' : 'SPILLER NÅ';
+    fill.style.width = total ? Math.min(100, earned / total * 100) + '%' : '0%';
+    countEl.innerHTML = total
+      ? `${TROPHY(plat ? '#e6f4fb' : '#22d3ee')}${earned}<small>/ ${total}</small>`
+      : `${TROPHY('#22d3ee')}<small>${plat ? 'PLATINUM' : 'I GANG'}</small>`;
+    if (last && last.title === g.title && earned > last.earned) burst();
+    last = { title: g.title, earned };
+    card.classList.add('on');
+  }
+  window.__T = T_SVG;
+
+  async function cfg() {
+    const r = await fetch('supabase-config.json', { cache: 'no-store' }); const c = await r.json();
+    return { url: String(c.url).trim().replace(/\/$/, ''), key: String(c.anonKey).trim() };
+  }
+  async function hent(c) {
+    const q = `${c.url}/rest/v1/games?status=eq.playing&select=title,trophies_earned,trophies_total,platinum,cover,updated_at&order=updated_at.desc&limit=1`;
+    const r = await fetch(q, { headers: { apikey: c.key, Authorization: `Bearer ${c.key}` }, cache: 'no-store' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const rows = await r.json(); return rows[0] || null;
+  }
+
+  if (DEMO) {
+    const g = { title: 'Mass Effect Legendary Edition', trophies_earned: 12, trophies_total: 50, platinum: false, cover: '' };
+    render(g);
+    setInterval(() => { g.trophies_earned = g.trophies_earned >= g.trophies_total ? 12 : g.trophies_earned + 1; g.platinum = g.trophies_earned >= g.trophies_total; render({ ...g }); }, 4000);
+    return;
+  }
+  (async () => {
+    let c; try { c = await cfg(); } catch (e) { console.error('Fant ikke supabase-config.json', e); return; }
+    const tick = async () => { try { render(await hent(c)); } catch (e) { console.error(e); } };
+    tick(); setInterval(tick, SEK * 1000);
+  })();
+})();
+</script>
+</body>
+</html>
