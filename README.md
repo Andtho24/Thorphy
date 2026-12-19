@@ -198,5 +198,7 @@ Totalscore er snittet av de fem kategoriene. Når hver kategori går i 0,5-steg,
 
 **Bruk:**
 
-- Helt automatisk: hvert 5. minutt sjekkes det om Thorsno er live på Twitch. Er du live, sjekkes PSN hvert 30. sekund til streamen slutter. Ellers gjøres én vanlig sjekk.
-- Vil du starte strømmemodus med en gang: *Actions › PSN-trofésynk › Run workflow* (valgfritt).
+- **Vakt (helt automatisk):** én kjøring passer på hele tiden i ca. 5,5 timer og starter så seg selv på nytt. Er Thorsno live på Twitch, sjekkes PSN hvert 30. sekund; ellers hvert 5. minutt, og det ses etter stream hvert minutt.
+- **Start vakta første gang** (eller etter en feil, f.eks. utløpt NPSSO): *Actions › PSN-trofésynk › Run workflow* med modus `vakt`.
+- **Reserve:** tidsplanen hvert 5. minutt starter en ny vakt hvis ingen går (men ikke hvis forrige feilet). GitHub starter planlagte kjøringer ujevnt, så vakta er hovedløsningen.
+- `strom` i *Run workflow* gir bare strømmemodus i et valgt antall minutter.

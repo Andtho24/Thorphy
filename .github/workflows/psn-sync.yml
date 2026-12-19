@@ -1,30 +1,58 @@
 name: PSN-trofésynk
 
+# Vakt: én kjøring som alltid passer på PSN (hvert 30. sek når du er live på Twitch,
+# ellers hvert 5. min) i ca. 5,5 timer, og som så starter seg selv på nytt.
+# Den vanlige tidsplanen er reserve: går ingen vakt, starter den en ny.
 on:
-  # Hvert 5. minutt: er du live på Twitch, startes strømmemodus automatisk (sjekk hvert 30. sek
-  # til streamen slutter). Ellers gjøres én vanlig sjekk.
   schedule:
     - cron: '*/5 * * * *'
-  # Manuell strømmemodus: «Run workflow» (trengs ikke lenger, men kan brukes for å starte med en gang)
   workflow_dispatch:
     inputs:
+      modus:
+        description: 'vakt = går hele tiden og starter seg selv på nytt (anbefalt). strom = bare strømmemodus i X minutter.'
+        type: choice
+        options: [vakt, strom]
+        default: vakt
       minutter:
-        description: 'Hvor lenge strømmemodus skal kjøre (minutter, maks 340)'
+        description: 'Kun for strom: hvor lenge (minutter, maks 340)'
         default: '300'
       intervall:
-        description: 'Sekunder mellom hver sjekk (minst 15)'
+        description: 'Sekunder mellom hver sjekk når du er live (minst 15)'
         default: '30'
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
-  group: psn-sync-${{ github.event_name }}
-  # en automatisk strømmemodus som går, skal ikke avbrytes av neste 5-minutterskjøring
-  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
+  # Vakt-kjøringer står i kø etter hverandre (den nye venter til den gamle er ferdig).
+  # En manuell strømmemodus erstatter en tidligere manuell strømmemodus.
+  group: psn-sync-${{ github.event_name == 'workflow_dispatch' && inputs.modus || github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' && inputs.modus == 'strom' }}
 
 jobs:
+  # Reserve: tidsplanen starter en ny vakt hvis ingen går (og den forrige ikke feilet).
+  reserve:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start vakt hvis ingen går
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          aktive=$(gh run list -R "$REPO" -w psn-sync.yml -e workflow_dispatch -L 20 --json status --jq '[.[] | select(.status != "completed")] | length')
+          if [ "$aktive" != "0" ]; then echo "En vakt går allerede – ingenting å gjøre."; exit 0; fi
+          siste=$(gh run list -R "$REPO" -w psn-sync.yml -e workflow_dispatch -L 1 --json conclusion --jq '.[0].conclusion // ""')
+          if [ "$siste" = "failure" ]; then
+            echo "Forrige vakt feilet (f.eks. utløpt NPSSO). Rett feilen og start «Run workflow» manuelt."
+            exit 0
+          fi
+          gh workflow run psn-sync.yml -R "$REPO" --ref "${{ github.ref_name }}" -f modus=vakt
+          echo "Ingen vakt gikk – startet en ny."
+
   sync:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 350
     steps:
@@ -39,8 +67,13 @@ jobs:
           PSN_NPSSO: ${{ secrets.PSN_NPSSO }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ inputs.modus }}" = "strom" ]; then
             node scripts/psn-sync.mjs --live "${{ inputs.intervall }}" --minutter "${{ inputs.minutter }}"
           else
-            node scripts/psn-sync.mjs --auto --live 30 --minutter 340
+            node scripts/psn-sync.mjs --vakt --live "${{ inputs.intervall }}" --hvile 300 --minutter 330
           fi
+      - name: Start neste vakt
+        if: success() && inputs.modus == 'vakt'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run psn-sync.yml -R "${{ github.repository }}" --ref "${{ github.ref_name }}" -f modus=vakt -f intervall="${{ inputs.intervall }}"
