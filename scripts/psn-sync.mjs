@@ -119,6 +119,7 @@ async function sb(cfg, path, opts = {}) {
 }
 
 /* ---------- én runde ---------- */
+let shownRecent = false;
 const stamp = () => new Date().toLocaleTimeString('nb-NO', { timeZone: 'Europe/Oslo' });
 
 export async function syncOnce(cfg, { dry = false } = {}) {
@@ -129,7 +130,15 @@ export async function syncOnce(cfg, { dry = false } = {}) {
   let changed = 0;
   for (const g of games) {
     const t = bestMatch(g.title, trophyTitles);
-    if (!t) { console.log(`[${stamp()}] Fant ikke «${g.title}» blant PSN-spillene dine (ingen trofeer ennå, eller annet navn).`); continue; }
+    if (!t) {
+      console.log(`[${stamp()}] Fant ikke «${g.title}» blant PSN-spillene dine (ingen trofeer ennå, eller annet navn).`);
+      if (!shownRecent) {
+        shownRecent = true;
+        const recent = [...trophyTitles].sort((a, b) => String(b.lastUpdatedDateTime).localeCompare(String(a.lastUpdatedDateTime))).slice(0, 5);
+        console.log(`           Sist oppdaterte på PSN: ${recent.map((r) => `«${r.trophyTitleName}» (${counts(r).earned}/${counts(r).total})`).join(', ') || 'ingen'}`);
+      }
+      continue;
+    }
     const c = counts(t);
     const same = c.earned === g.trophies_earned && c.total === g.trophies_total && c.platinum === !!g.platinum;
     if (same) { console.log(`[${stamp()}] ${g.title}: ${c.earned}/${c.total} (uendret)`); continue; }
@@ -165,9 +174,11 @@ async function main() {
   console.log(`Strømmemodus: sjekker PSN hvert ${live}. sekund i ${minutes} minutter.`);
   const end = Date.now() + minutes * 60_000;
   let wait = live * 1000;
+  let ok = 0;
   while (Date.now() < end) {
     try {
       await syncOnce(cfg, { dry });
+      ok++;
       wait = live * 1000;
     } catch (e) {
       if (e.fatal) throw e;
@@ -177,7 +188,8 @@ async function main() {
     }
     await sleep(wait);
   }
-  console.log('Strømmemodus ferdig.');
+  if (!ok) throw new Error('Ingen sjekk lyktes i strømmemodus – se feilmeldingene over.');
+  console.log(`Strømmemodus ferdig (${ok} vellykkede sjekker).`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
