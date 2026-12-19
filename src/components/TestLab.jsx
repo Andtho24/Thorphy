@@ -19,7 +19,7 @@ const ACTIVE = [
   ['akt-gronn', 'Grønt cover'],
   ['', 'Ingen'],
 ];
-const PLATS = [0, 1, 20];
+const PLATS = [0, 1, 5, 12, 20];
 const NEW_NOW = 'Tidslinja: runden fortsetter til 10, feil blir røde';
 const CHATS = ['Tom', 'Noen', 'Full'];
 const LINKS = [
