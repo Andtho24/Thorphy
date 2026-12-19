@@ -12,6 +12,8 @@
  *   node scripts/psn-sync.mjs                      én sjekk
  *   node scripts/psn-sync.mjs --live 30 --minutter 300   sjekk hvert 30. sekund i 5 timer (strømmemodus)
  *   node scripts/psn-sync.mjs --test               vis hva som ville blitt oppdatert, uten å skrive
+ *   node scripts/psn-sync.mjs --auto --live 30      sjekk om du er live på Twitch: er du live, kjøres
+ *                                                   strømmemodus til streamen slutter; ellers én vanlig sjekk
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -154,6 +156,17 @@ export async function syncOnce(cfg, { dry = false } = {}) {
   return changed;
 }
 
+/* ---------- er Thorsno live på Twitch? ---------- */
+export async function isLive(channel) {
+  try {
+    const r = await fetch(`https://decapi.me/twitch/uptime/${encodeURIComponent(channel)}`, { headers: { 'User-Agent': 'thorphy-psn-sync' } });
+    const t = (await r.text()).trim();
+    return r.ok && !/offline|error|not found|no user/i.test(t) && /\d/.test(t);
+  } catch {
+    return false;
+  }
+}
+
 /* ---------- kjøring ---------- */
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -169,9 +182,19 @@ async function main() {
     return;
   }
   if (!cfg.url) throw new Error('Fant ikke Supabase-adressen (SUPABASE_URL eller public/supabase-config.json).');
+  const auto = argv.includes('--auto');
+  const channel = process.env.TWITCH_KANAL || 'thorsno';
+  if (auto && !(await isLive(channel))) {
+    console.log(`[${stamp()}] ${channel} er ikke live – én vanlig sjekk.`);
+    await syncOnce(cfg, { dry });
+    return;
+  }
   if (!live) { await syncOnce(cfg, { dry }); return; }
 
-  console.log(`Strømmemodus: sjekker PSN hvert ${live}. sekund i ${minutes} minutter.`);
+  console.log(auto
+    ? `[${stamp()}] ${channel} er live! Strømmemodus: sjekker PSN hvert ${live}. sekund til streamen slutter (maks ${minutes} min).`
+    : `Strømmemodus: sjekker PSN hvert ${live}. sekund i ${minutes} minutter.`);
+  let offlineHits = 0, round = 0;
   const end = Date.now() + minutes * 60_000;
   let wait = live * 1000;
   let ok = 0;
@@ -185,6 +208,15 @@ async function main() {
       const rate = /429|rate/i.test(String(e?.message));
       wait = Math.min(300_000, rate ? wait * 2 : live * 1000);
       console.log(`[${stamp()}] Feil: ${e.message}${rate ? ` – venter ${Math.round(wait / 1000)} s` : ''}`);
+    }
+    round++;
+    if (auto && round % Math.max(1, Math.round(120 / live)) === 0) {
+      offlineHits = (await isLive(channel)) ? 0 : offlineHits + 1;
+      if (offlineHits >= 2) {
+        console.log(`[${stamp()}] Streamen er over – siste sjekk og stopp.`);
+        try { await syncOnce(cfg, { dry }); ok++; } catch (e) { console.log(`[${stamp()}] Feil: ${e.message}`); }
+        break;
+      }
     }
     await sleep(wait);
   }
