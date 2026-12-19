@@ -198,5 +198,5 @@ Totalscore er snittet av de fem kategoriene. Når hver kategori går i 0,5-steg,
 
 **Bruk:**
 
-- Bakgrunn: sjekker automatisk ca. hvert 15. minutt.
-- Strømmemodus: *Actions › PSN-trofésynk › Run workflow*. Sjekker hvert 30. sekund i opptil 5 timer.
+- Helt automatisk: hvert 5. minutt sjekkes det om Thorsno er live på Twitch. Er du live, sjekkes PSN hvert 30. sekund til streamen slutter. Ellers gjøres én vanlig sjekk.
+- Vil du starte strømmemodus med en gang: *Actions › PSN-trofésynk › Run workflow* (valgfritt).

@@ -1,10 +1,11 @@
 name: PSN-trofésynk
 
 on:
-  # Bakgrunn: sjekk omtrent hvert 15. minutt
+  # Hvert 5. minutt: er du live på Twitch, startes strømmemodus automatisk (sjekk hvert 30. sek
+  # til streamen slutter). Ellers gjøres én vanlig sjekk.
   schedule:
-    - cron: '7,22,37,52 * * * *'
-  # Strømmemodus: trykk «Run workflow» når du går live
+    - cron: '*/5 * * * *'
+  # Manuell strømmemodus: «Run workflow» (trengs ikke lenger, men kan brukes for å starte med en gang)
   workflow_dispatch:
     inputs:
       minutter:
@@ -19,7 +20,8 @@ permissions:
 
 concurrency:
   group: psn-sync-${{ github.event_name }}
-  cancel-in-progress: true
+  # en automatisk strømmemodus som går, skal ikke avbrytes av neste 5-minutterskjøring
+  cancel-in-progress: ${{ github.event_name == 'workflow_dispatch' }}
 
 jobs:
   sync:
@@ -40,5 +42,5 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             node scripts/psn-sync.mjs --live "${{ inputs.intervall }}" --minutter "${{ inputs.minutter }}"
           else
-            node scripts/psn-sync.mjs
+            node scripts/psn-sync.mjs --auto --live 30 --minutter 340
           fi
