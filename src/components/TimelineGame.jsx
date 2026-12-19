@@ -317,7 +317,7 @@ export default function TimelineGame({ entries }) {
   const chain = years.length > 8 ? [...years.slice(0, 4), '…', ...years.slice(-3)] : years;
   const placed = s.results.length;
   const perfect = s.phase === 'done' && s.misses === 0 && s.line.length >= GOAL;
-  const shareText = `Thorphy · Tidslinja\n${s.score}/${placed} riktige${perfect ? ' – perfekt! 🏆' : ' 🕰️'}\n${s.results.map((ok) => (ok ? '🟩' : '🟥')).join('')}\n${chain.join(' ▸ ')}`;
+  const shareText = `Thorsno · Tidslinja\n${s.score}/${placed} riktige${perfect ? ' – perfekt! 🏆' : ' 🕰️'}\n${s.results.map((ok) => (ok ? '🟩' : '🟥')).join('')}\n${chain.join(' ▸ ')}`;
   // Lys er en belønning: linja lyser sterkere jo nærmere den er full.
   const glow = Math.min(1, s.score / (GOAL - 1));
   const wrong = s.line.find((x) => x.id === s.wrongId);

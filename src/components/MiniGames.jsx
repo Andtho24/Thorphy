@@ -143,7 +143,7 @@ function Quiz() {
   });
 
   const squares = results.map((r) => (r === true ? '🟩' : r === false ? '🟥' : '⬛')).join('');
-  const shareText = `Thorphy · ${round.kind === 'daily' ? `Dagens spillquiz (${todayLabel()})` : 'Spillquiz'}\n${score}/${set.length} ${squares}${bestStreak > 1 ? `\nBeste rekke: ${bestStreak}` : ''}`;
+  const shareText = `Thorsno · ${round.kind === 'daily' ? `Dagens spillquiz (${todayLabel()})` : 'Spillquiz'}\n${score}/${set.length} ${squares}${bestStreak > 1 ? `\nBeste rekke: ${bestStreak}` : ''}`;
 
   if (done) {
     return (
@@ -417,7 +417,7 @@ function HigherLower({ entries }) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const shareText = `Thorphy · Tidsmaskinen\nRekke på ${s.streak}${s.streak >= 5 ? ' 🔥' : ''} (rekord ${Math.max(best, s.streak)}, nivå ${level.name})`;
+  const shareText = `Thorsno · Tidsmaskinen\nRekke på ${s.streak}${s.streak >= 5 ? ' 🔥' : ''} (rekord ${Math.max(best, s.streak)}, nivå ${level.name})`;
   // Lys er en belønning: gløden vokser med rekka og er full ved 15.
   const glow = Math.min(1, s.streak / 15);
 
@@ -549,7 +549,7 @@ function BlindRank({ games, entries }) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  const shareText = `Thorphy · Blind rangering: ${r.set.title}\n${r.slots.map((x, k) => `${k + 1}. ${x?.label ?? '–'}`).join('\n')}`;
+  const shareText = `Thorsno · Blind rangering: ${r.set.title}\n${r.slots.map((x, k) => `${k + 1}. ${x?.label ?? '–'}`).join('\n')}`;
 
   return (
     <Panel>

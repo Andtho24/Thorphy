@@ -1,7 +1,7 @@
 import { BookOpen, Gamepad2, Palette, Music, Sparkles } from 'lucide-react';
 
 /* Navn og Twitch-kanal: sjekk at lenken peker til riktig konto */
-export const BRAND = 'Thorphy';
+export const BRAND = 'Thorsno';
 export const CHANNEL = {
   name: 'Thorsno',
   twitch: 'https://www.twitch.tv/thorsno',

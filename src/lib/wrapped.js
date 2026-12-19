@@ -2,7 +2,7 @@ import { CRITERIA } from './constants';
 import { totalScore } from './format';
 
 /*
- * Tallene til Thorphy Wrapped: alt regnes ut fra spillene som ble fullført i året
+ * Tallene til Thorsno Wrapped: alt regnes ut fra spillene som ble fullført i året
  * (completedDate begynner med året). Timer er timene i disse spillene.
  */
 

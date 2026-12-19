@@ -1,6 +1,6 @@
 /*
  * PSN-synk: henter trofé-progresjonen din fra PlayStation Network og oppdaterer
- * spillet med status «playing» i Thorphy (Supabase). Overlayet og nettsiden
+ * spillet med status «playing» i Thorsno (Supabase). Overlayet og nettsiden
  * oppdaterer seg selv når tallene endrer seg.
  *
  * Miljøvariabler (legges inn som hemmeligheter i GitHub, aldri i koden):
@@ -50,7 +50,7 @@ export function score(a, b) {
   return inter / (A.size + B.size - inter);
 }
 
-/** Beste PSN-tittel for et Thorphy-spill, eller null hvis ingen er nær nok. */
+/** Beste PSN-tittel for et Thorsno-spill, eller null hvis ingen er nær nok. */
 export function bestMatch(title, psnTitles, min = 0.6) {
   let best = null;
   for (const t of psnTitles) {
@@ -126,7 +126,7 @@ const stamp = () => new Date().toLocaleTimeString('nb-NO', { timeZone: 'Europe/O
 
 export async function syncOnce(cfg, { dry = false } = {}) {
   const games = await sb(cfg, 'games?status=eq.playing&select=id,title,trophies_earned,trophies_total,platinum');
-  if (!games?.length) { console.log(`[${stamp()}] Ingen spill har status «Spiller nå» i Thorphy.`); return 0; }
+  if (!games?.length) { console.log(`[${stamp()}] Ingen spill har status «Spiller nå» i Thorsno.`); return 0; }
   const accessToken = await auth(cfg.npsso);
   const { trophyTitles = [] } = await getUserTitles({ accessToken }, 'me', { limit: 60 });
   let changed = 0;
