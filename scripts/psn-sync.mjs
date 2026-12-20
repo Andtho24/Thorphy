@@ -26,6 +26,7 @@ import {
   exchangeAccessCodeForAuthTokens,
   exchangeRefreshTokenForAuthTokens,
   getUserTitles,
+  getUserPlayedGames,
 } from 'psn-api';
 
 /* ---------- tittel-matching ---------- */
@@ -64,6 +65,36 @@ export function bestMatch(title, psnTitles, min = 0.6) {
     if (!best || s > best.s || newer) best = { s, t };
   }
   return best?.t || null;
+}
+
+/** «PT228H56M33S» → 229 (timer, én desimal). */
+export function durationHours(d) {
+  const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:([\d.]+)S)?$/.exec(String(d || ''));
+  if (!m) return null;
+  const h = (Number(m[1] || 0) * 24) + Number(m[2] || 0) + Number(m[3] || 0) / 60 + Number(m[4] || 0) / 3600;
+  return Math.round(h * 10) / 10;
+}
+
+/*
+ * Spilletid fra PSN («Spilte spill»): hentes høyst hvert 5. minutt, siden PSN uansett
+ * bare oppdaterer tiden når en spilløkt avsluttes. Feil her stopper aldri trofésynken.
+ */
+let played = { at: 0, list: [] };
+let playedWarned = false;
+async function playedGames(accessToken) {
+  if (Date.now() - played.at < 5 * 60_000) return played.list;
+  try {
+    const r = await getUserPlayedGames({ accessToken }, 'me', { limit: 100 });
+    played = {
+      at: Date.now(),
+      list: (r?.titles || []).map((t) => ({ trophyTitleName: t.name, lastUpdatedDateTime: t.lastPlayedDateTime || '', hours: durationHours(t.playDuration) })),
+    };
+  } catch (e) {
+    if (!playedWarned) console.log(`[${stamp()}] Kunne ikke hente spilletid fra PSN (${e.message}). Trofeene synkes som før.`);
+    playedWarned = true;
+    played.at = Date.now();
+  }
+  return played.list;
 }
 
 export function counts(t) {
@@ -129,12 +160,23 @@ let shownRecent = false;
 const stamp = () => new Date().toLocaleTimeString('nb-NO', { timeZone: 'Europe/Oslo' });
 
 export async function syncOnce(cfg, { dry = false } = {}) {
-  const games = await sb(cfg, 'games?status=eq.playing&select=id,title,trophies_earned,trophies_total,platinum');
+  const games = await sb(cfg, 'games?status=eq.playing&select=id,title,trophies_earned,trophies_total,platinum,hours');
   if (!games?.length) { console.log(`[${stamp()}] Ingen spill har status «Spiller nå» i Thorsno.`); return 0; }
   const accessToken = await auth(cfg.npsso);
   const { trophyTitles = [] } = await getUserTitles({ accessToken }, 'me', { limit: 60 });
+  const playedList = await playedGames(accessToken);
   let changed = 0;
   for (const g of games) {
+    // Spilletid: bare oppover, så en timeverdi du har skrevet inn selv aldri blir mindre.
+    const pg = bestMatch(g.title, playedList);
+    const hours = pg?.hours != null && pg.hours > (Number(g.hours) || 0) + 0.05 ? pg.hours : null;
+    if (hours != null) {
+      console.log(`[${stamp()}] ${g.title}: spilletid ${Number(g.hours) || 0} t → ${hours} t  (PSN: «${pg.trophyTitleName}»)`);
+      if (!dry) {
+        await sb(cfg, `games?id=eq.${encodeURIComponent(g.id)}`, { method: 'PATCH', body: JSON.stringify({ hours, updated_at: Date.now() }) });
+      }
+      changed++;
+    }
     const t = bestMatch(g.title, trophyTitles);
     if (!t) {
       console.log(`[${stamp()}] Fant ikke «${g.title}» blant PSN-spillene dine (ingen trofeer ennå, eller annet navn).`);

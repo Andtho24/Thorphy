@@ -202,3 +202,4 @@ Totalscore er snittet av de fem kategoriene. Når hver kategori går i 0,5-steg,
 - **Start vakta første gang** (eller etter en feil, f.eks. utløpt NPSSO): *Actions › PSN-trofésynk › Run workflow* med modus `vakt`.
 - **Reserve:** tidsplanen hvert 5. minutt starter en ny vakt hvis ingen går (men ikke hvis forrige feilet). GitHub starter planlagte kjøringer ujevnt, så vakta er hovedløsningen.
 - `strom` i *Run workflow* gir bare strømmemodus i et valgt antall minutter.
+- **Spilletid:** timer spilt hentes også fra PSN («Spilte spill», hvert 5. minutt) og oppdateres bare oppover, så en verdi du har skrevet inn selv aldri blir mindre. PSN oppdaterer tiden når en spilløkt avsluttes.
