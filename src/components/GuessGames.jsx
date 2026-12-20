@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CalendarDays,
   Check,
@@ -16,11 +16,14 @@ import {
   ZoomOut,
   ScanSearch,
   Plus,
+  Keyboard,
+  Send,
 } from 'lucide-react';
 import Cover from './Cover';
 import { EMOJI } from '../lib/minigames';
 import { allTitles, buildCoverPool, titleKey } from '../lib/pool';
 import { hashStr } from '../lib/covers';
+import { isRightGuess } from '../lib/guess';
 import { Chip, Confetti, LETTERS, Panel, ShareButton, dayIndex, isTyping, rng, shuffle, take, todayKey, todayLabel } from './miniShared';
 
 /** Fire svaralternativer: riktig svar og tre andre titler. */
@@ -43,22 +46,32 @@ const resultLabel = (score, max) => {
   return 'Bedre lykke neste gang!';
 };
 
+const MODE_LABEL = { skriv: 'Skriv svaret', valg: 'Med alternativer', chat: 'Fritt gjett i chatten' };
+
 /**
  * Felles motor: et hint blir tydeligere steg for steg, og jo tidligere svaret
- * kommer, jo flere poeng. Med alternativer svarer man A–D. Med fritt gjett
- * skriver chatten svaret, og du trykker «Chatten har svaret» når noen treffer.
+ * kommer, jo flere poeng. Svarmåter (modes):
+ *  - skriv: skriv navnet på spillet. Feil gjetning gir neste hint (ett poeng mindre);
+ *    feil på siste hint avslører svaret. Små skrivefeil tåles (lib/guess).
+ *  - valg: fire alternativer, tastene A–D.
+ *  - chat: chatten skriver svaret, og du trykker «Chatten har svaret» når noen treffer.
  */
-function GuessGame({ id, name, icon: Icon, build, steps, nextLabel, stepLabel, freeHint, renderClue }) {
-  const modeKey = `thorphy.${id}.fritt`;
+function GuessGame({ id, name, icon: Icon, build, steps, nextLabel, stepLabel, freeHint, renderClue, modes = ['valg', 'skriv', 'chat'], defaultMode = modes[0] }) {
+  const modeKey = `thorphy.${id}.svarmate`;
   const [round, setRound] = useState(() => ({ kind: 'daily', seed: todayKey() }));
   const set = useMemo(() => build(round), [build, round]);
-  const [free, setFree] = useState(() => {
+  const [mode, setModeState] = useState(() => {
     try {
-      return localStorage.getItem(modeKey) === '1';
+      const saved = localStorage.getItem(modeKey) ?? (localStorage.getItem(`thorphy.${id}.fritt`) === '1' ? 'chat' : null);
+      return modes.includes(saved) ? saved : defaultMode;
     } catch {
-      return false;
+      return defaultMode;
     }
   });
+  const [typed, setTyped] = useState('');
+  const [misses, setMisses] = useState([]);
+  const [shake, setShake] = useState(0);
+  const inputRef = useRef(null);
   const [i, setI] = useState(0);
   const [step, setStep] = useState(0);
   const [phase, setPhase] = useState('ask'); // ask | right | wrong | shown
@@ -74,12 +87,16 @@ function GuessGame({ id, name, icon: Icon, build, steps, nextLabel, stepLabel, f
   const revealed = phase !== 'ask';
 
   const setMode = (v) => {
-    setFree(v);
+    setModeState(v);
     try {
-      localStorage.setItem(modeKey, v ? '1' : '0');
+      localStorage.setItem(modeKey, v);
     } catch {
       /* ikke kritisk */
     }
+  };
+  const clearTyping = () => {
+    setTyped('');
+    setMisses([]);
   };
   const reset = (next) => {
     setRound(next);
@@ -90,6 +107,7 @@ function GuessGame({ id, name, icon: Icon, build, steps, nextLabel, stepLabel, f
     setResults([]);
     setStreak(0);
     setDone(false);
+    clearTyping();
   };
   const more = () => {
     if (phase === 'ask' && step < steps - 1) setStep(step + 1);
@@ -102,12 +120,28 @@ function GuessGame({ id, name, icon: Icon, build, steps, nextLabel, stepLabel, f
     setStreak((s) => (ok ? s + 1 : 0));
   };
   const answer = (k) => finish(k === r.answerIndex, k);
+  const guess = (e) => {
+    e.preventDefault();
+    const g = typed.trim();
+    if (!g || phase !== 'ask') return;
+    if (isRightGuess(g, r.answer)) {
+      finish(true);
+      return;
+    }
+    setMisses((m) => [...m, g]);
+    setTyped('');
+    setShake((x) => x + 1);
+    if (step < steps - 1) setStep(step + 1);
+    else finish(false, g);
+    inputRef.current?.focus();
+  };
   const next = () => {
     if (i < set.length - 1) {
       setI(i + 1);
       setStep(0);
       setPhase('ask');
       setPicked(null);
+      clearTyping();
     } else setDone(true);
   };
 
@@ -115,7 +149,7 @@ function GuessGame({ id, name, icon: Icon, build, steps, nextLabel, stepLabel, f
     const onKey = (e) => {
       if (isTyping(e.target) || e.metaKey || e.ctrlKey || e.altKey || done) return;
       const k = LETTERS.indexOf(e.key.toUpperCase());
-      if (!free && k >= 0 && phase === 'ask') {
+      if (mode === 'valg' && k >= 0 && phase === 'ask') {
         e.preventDefault();
         answer(k);
       } else if (phase === 'ask' && (e.key === 'ArrowRight' || (e.key === ' ' && e.target.tagName !== 'BUTTON'))) {
@@ -210,7 +244,12 @@ function GuessGame({ id, name, icon: Icon, build, steps, nextLabel, stepLabel, f
                 {phase === 'right' ? `Riktig! +${results[results.length - 1]} poeng` : phase === 'wrong' ? 'Feil svar' : 'Ingen fikk det denne gangen'}
               </p>
               <p className="mt-2 font-display text-[clamp(1.8rem,4vw,2.6rem)] font-extrabold leading-tight text-white">{r.answer}</p>
-              {phase === 'wrong' && picked != null && <p className="mt-2 text-[15px] text-slate-400">Du valgte «{r.options[picked]}».</p>}
+              {phase === 'wrong' && picked != null && (
+                <p className="mt-2 text-[15px] text-slate-400">{typeof picked === 'string' ? `Du skrev «${picked}».` : `Du valgte «${r.options[picked]}».`}</p>
+              )}
+              {phase === 'right' && misses.length > 0 && (
+                <p className="mt-2 text-[15px] text-slate-400">Etter {misses.length} feil gjetning{misses.length > 1 ? 'er' : ''}.</p>
+              )}
               {r.why && <p className="mt-3 text-[16px] leading-relaxed text-slate-300">{r.why}</p>}
               <button type="button" onClick={next} className="btn-primary mt-6 h-12 px-5">
                 {i < set.length - 1 ? 'Neste' : 'Se resultatet'} <ChevronRight size={18} />
@@ -235,7 +274,45 @@ function GuessGame({ id, name, icon: Icon, build, steps, nextLabel, stepLabel, f
                 ))}
               </div>
 
-              {!free ? (
+              {mode === 'skriv' ? (
+                <div className="mt-5">
+                  <form onSubmit={guess} key={shake} className={`flex gap-2 ${shake ? 'shake' : ''}`}>
+                    <label htmlFor={`${id}-svar`} className="sr-only">
+                      Navnet på spillet
+                    </label>
+                    <input
+                      id={`${id}-svar`}
+                      ref={inputRef}
+                      value={typed}
+                      onChange={(e) => setTyped(e.target.value)}
+                      autoComplete="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      autoFocus={misses.length > 0 || i > 0}
+                      enterKeyHint="send"
+                      placeholder="Skriv navnet på spillet …"
+                      className="h-14 min-w-0 flex-1 rounded-2xl bg-white/[0.05] px-4 text-[17px] text-white placeholder:text-slate-500 ring-1 ring-inset ring-white/10 focus:outline-none focus:ring-2 focus:ring-cyan-400/70"
+                    />
+                    <button type="submit" disabled={!typed.trim()} className="btn-primary h-14 shrink-0 px-5 disabled:opacity-40">
+                      <Send size={18} /> Gjett
+                    </button>
+                  </form>
+                  {misses.length > 0 ? (
+                    <div className="mt-3" aria-live="polite">
+                      <p className="text-[14px] text-rose-300">Ikke riktig – {stepLabel.toLowerCase()} {step + 1} av {steps}, prøv igjen.</p>
+                      <div className="mt-2 flex flex-wrap gap-1.5">
+                        {misses.map((m, k) => (
+                          <span key={k} className="inline-flex items-center gap-1 rounded-lg bg-rose-400/10 px-2 py-1 text-[13px] text-rose-200 line-through decoration-rose-300/60 ring-1 ring-inset ring-rose-400/25">
+                            {m}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-3 text-[13px] text-slate-500">Feil gjetning gir neste hint og ett poeng mindre. Små skrivefeil er greit.</p>
+                  )}
+                </div>
+              ) : mode === 'valg' ? (
                 <div className="mt-5 grid gap-2.5">
                   {r.options.map((opt, k) => (
                     <button
@@ -277,24 +354,22 @@ function GuessGame({ id, name, icon: Icon, build, steps, nextLabel, stepLabel, f
 
       <div className="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.06] pt-5">
         <div className="inline-flex rounded-xl bg-white/[0.04] p-1 ring-1 ring-inset ring-white/[0.08]" role="radiogroup" aria-label="Svarmåte">
-          {[
-            [false, 'Med alternativer'],
-            [true, 'Fritt gjett i chatten'],
-          ].map(([v, label]) => (
+          {modes.map((v) => (
             <button
-              key={label}
+              key={v}
               type="button"
               role="radio"
-              aria-checked={free === v}
+              aria-checked={mode === v}
               onClick={() => setMode(v)}
-              className={`rounded-lg px-3 py-1.5 text-[14px] font-semibold transition ${free === v ? 'bg-cyan-400 text-ink-950' : 'text-slate-300 hover:text-white'}`}
+              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-[14px] font-semibold transition ${mode === v ? 'bg-cyan-400 text-ink-950' : 'text-slate-300 hover:text-white'}`}
             >
-              {label}
+              {v === 'skriv' && <Keyboard size={15} />}
+              {MODE_LABEL[v]}
             </button>
           ))}
         </div>
         <p className="text-[13px] text-slate-500">
-          {free ? 'Pil høyre gir neste hint.' : 'Tastene A–D svarer, og pil høyre gir neste hint.'}
+          {mode === 'valg' ? 'Tastene A–D svarer, og pil høyre gir neste hint.' : mode === 'skriv' ? 'Enter gjetter.' : 'Pil høyre gir neste hint.'}
         </p>
       </div>
     </Panel>
@@ -384,6 +459,7 @@ export function CoverGuess({ games, pool, editMode, onManagePool }) {
         </>
       }
       freeHint="Chatten skriver navnet på spillet. Zoom ut hvis ingen treffer."
+      modes={['skriv', 'chat']}
       renderClue={(p) => <ZoomClue {...p} />}
     />
   );
