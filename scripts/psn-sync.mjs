@@ -1,6 +1,7 @@
 /*
- * PSN-synk: henter trofé-progresjonen din fra PlayStation Network og oppdaterer
- * spillet med status «playing» i Thorsno (Supabase). Overlayet og nettsiden
+ * PSN-synk: henter trofé-progresjonen og spilletiden din fra PlayStation Network og
+ * oppdaterer PS4/PS5-spillene med status «playing» eller «completed» i Thorsno (Supabase).
+ * Tallene går bare oppover. Overlayet og nettsiden
  * oppdaterer seg selv når tallene endrer seg.
  *
  * Miljøvariabler (legges inn som hemmeligheter i GitHub, aldri i koden):
@@ -31,6 +32,8 @@ import {
 
 /* ---------- tittel-matching ---------- */
 const STOP = new Set(['ps4', 'ps5', 'trophies', 'trophy', 'the', 'and']);
+/* Vanlige forkortelser, så «GTA VI» i loggen treffer «Grand Theft Auto VI» på PSN. */
+const ALIAS = { gta: 'grand theft auto', rdr: 'red dead redemption', rdr2: 'red dead redemption 2', tlou: 'last of us', gow: 'god of war', ff: 'final fantasy', ac: "assassin's creed", cod: 'call of duty', re: 'resident evil' };
 
 export function norm(s) {
   return String(s || '')
@@ -40,6 +43,7 @@ export function norm(s) {
     .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9æøå]+/g, ' ')
     .split(' ')
+    .flatMap((w) => (ALIAS[w] ? ALIAS[w].replace(/'/g, '').split(' ') : [w]))
     .filter((w) => w && !STOP.has(w))
     .join(' ');
 }
@@ -84,7 +88,7 @@ let playedWarned = false;
 async function playedGames(accessToken) {
   if (Date.now() - played.at < 5 * 60_000) return played.list;
   try {
-    const r = await getUserPlayedGames({ accessToken }, 'me', { limit: 100 });
+    const r = await getUserPlayedGames({ accessToken }, 'me', { limit: 200 });
     played = {
       at: Date.now(),
       list: (r?.titles || []).map((t) => ({ trophyTitleName: t.name, lastUpdatedDateTime: t.lastPlayedDateTime || '', hours: durationHours(t.playDuration) })),
@@ -160,10 +164,12 @@ let shownRecent = false;
 const stamp = () => new Date().toLocaleTimeString('nb-NO', { timeZone: 'Europe/Oslo' });
 
 export async function syncOnce(cfg, { dry = false } = {}) {
-  const games = await sb(cfg, 'games?status=eq.playing&select=id,title,trophies_earned,trophies_total,platinum,hours');
-  if (!games?.length) { console.log(`[${stamp()}] Ingen spill har status «Spiller nå» i Thorsno.`); return 0; }
+  // Alle PlayStation-spill som spilles nå eller er fullført (f.eks. Platinum-grinding etterpå).
+  // Ønskeliste og Kommende hoppes over, og det samme gjør spill på andre plattformer.
+  const games = await sb(cfg, 'games?status=in.(playing,completed)&platform=in.(PS5,PS4)&select=id,title,status,trophies_earned,trophies_total,platinum,hours');
+  if (!games?.length) { console.log(`[${stamp()}] Ingen PlayStation-spill med status «Spiller nå» eller «Fullført» i Thorsno.`); return 0; }
   const accessToken = await auth(cfg.npsso);
-  const { trophyTitles = [] } = await getUserTitles({ accessToken }, 'me', { limit: 60 });
+  const { trophyTitles = [] } = await getUserTitles({ accessToken }, 'me', { limit: 200 });
   const playedList = await playedGames(accessToken);
   let changed = 0;
   for (const g of games) {
@@ -178,6 +184,8 @@ export async function syncOnce(cfg, { dry = false } = {}) {
       changed++;
     }
     const t = bestMatch(g.title, trophyTitles);
+    const playing = g.status === 'playing';
+    if (!t && !playing) continue;
     if (!t) {
       console.log(`[${stamp()}] Fant ikke «${g.title}» blant PSN-spillene dine (ingen trofeer ennå, eller annet navn).`);
       if (!shownRecent) {
@@ -188,8 +196,14 @@ export async function syncOnce(cfg, { dry = false } = {}) {
       continue;
     }
     const c = counts(t);
+    // Aldri nedover: færre trofeer eller tapt Platinum betyr nesten alltid feil PSN-treff
+    // (eller spillet tatt på en annen konto), så da beholdes tallene i loggen.
+    if (c.earned < (g.trophies_earned || 0) || (g.platinum && !c.platinum)) {
+      if (playing) console.log(`[${stamp()}] ${g.title}: PSN viser ${c.earned}/${c.total}, loggen har mer – lar loggen stå.`);
+      continue;
+    }
     const same = c.earned === g.trophies_earned && c.total === g.trophies_total && c.platinum === !!g.platinum;
-    if (same) { console.log(`[${stamp()}] ${g.title}: ${c.earned}/${c.total} (uendret)`); continue; }
+    if (same) { if (playing) console.log(`[${stamp()}] ${g.title}: ${c.earned}/${c.total} (uendret)`); continue; }
     console.log(`[${stamp()}] ${g.title}: ${g.trophies_earned ?? 0}/${g.trophies_total ?? 0} → ${c.earned}/${c.total}${c.platinum ? ' · PLATINUM!' : ''}  (PSN: «${t.trophyTitleName}»)`);
     if (!dry) {
       await sb(cfg, `games?id=eq.${encodeURIComponent(g.id)}`, {
