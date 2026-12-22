@@ -1,6 +1,7 @@
 /*
  * PSN-synk: henter trofé-progresjonen og spilletiden din fra PlayStation Network og
  * oppdaterer PS4/PS5-spillene med status «playing» eller «completed» i Thorsno (Supabase).
+ * Hvert enkelt trofé lagres i tabellen psn_trophies («Recent trophies» på Andtho).
  * Tallene går bare oppover. Overlayet og nettsiden
  * oppdaterer seg selv når tallene endrer seg.
  *
@@ -28,6 +29,8 @@ import {
   exchangeRefreshTokenForAuthTokens,
   getUserTitles,
   getUserPlayedGames,
+  getUserTrophiesEarnedForTitle,
+  getTitleTrophies,
 } from 'psn-api';
 
 /* ---------- tittel-matching ---------- */
@@ -156,7 +159,64 @@ async function sb(cfg, path, opts = {}) {
     headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal', ...(opts.headers || {}) },
   });
   if (!res.ok) throw new Error(`Supabase ${res.status}: ${await res.text()}`);
-  return res.status === 204 ? null : res.json();
+  const body = await res.text();
+  return body ? JSON.parse(body) : null; // POST med return=minimal svarer 201 uten innhold
+}
+
+/* ---------- enkelttrofeer (tabellen psn_trophies) ---------- */
+/** Slår sammen «hva jeg har låst opp» og «hva trofeene heter» til rader for tabellen. */
+export function trophyRows(gameId, commId, earned, defs) {
+  const byId = new Map(defs.map((d) => [d.trophyId, d]));
+  return earned
+    .filter((t) => t.earned && t.earnedDateTime && byId.get(t.trophyId)?.trophyName)
+    .map((t) => {
+      const d = byId.get(t.trophyId);
+      const rarity = Number.parseFloat(t.trophyEarnedRate);
+      return {
+        id: `${gameId}:${commId}:${t.trophyId}`,
+        game_id: gameId,
+        name: d.trophyName,
+        detail: d.trophyDetail || null,
+        type: d.trophyType || t.trophyType,
+        rarity: Number.isFinite(rarity) ? rarity : null,
+        hidden: !!(d.trophyHidden ?? t.trophyHidden),
+        earned_at: t.earnedDateTime,
+      };
+    });
+}
+
+const savedCount = new Map(); // spill-id → antall trofeer som er lagret (eller forsøkt lagret)
+const retryAt = new Map(); // spill-id → tidligst nytt forsøk etter en feil
+/**
+ * Henter detaljene bare når spillet har flere trofeer enn vi har lagret, så PSN ikke spørres unødig.
+ * Feil her (f.eks. at tabellen mangler) stopper aldri resten av synken.
+ */
+async function syncTrophies(cfg, accessToken, g, t, earnedCount, dry) {
+  if (Date.now() < (retryAt.get(g.id) || 0)) return;
+  try {
+    if (!savedCount.has(g.id)) {
+      const have = await sb(cfg, `psn_trophies?game_id=eq.${encodeURIComponent(g.id)}&select=id`);
+      savedCount.set(g.id, have?.length || 0);
+    }
+    if (earnedCount <= savedCount.get(g.id)) return;
+    const opts = { npServiceName: t.npServiceName, headerOverrides: { 'Accept-Language': 'en-US' } };
+    const [mine, all] = await Promise.all([
+      getUserTrophiesEarnedForTitle({ accessToken }, 'me', t.npCommunicationId, 'all', opts),
+      getTitleTrophies({ accessToken }, t.npCommunicationId, 'all', opts),
+    ]);
+    if (!Array.isArray(mine?.trophies) || !Array.isArray(all?.trophies)) throw new Error('uventet svar fra PSN');
+    const rows = trophyRows(g.id, t.npCommunicationId, mine.trophies, all.trophies);
+    if (rows.length && !dry) {
+      await sb(cfg, 'psn_trophies', { method: 'POST', body: JSON.stringify(rows), headers: { Prefer: 'resolution=merge-duplicates,return=minimal' } });
+    }
+    console.log(`[${stamp()}] ${g.title}: ${dry ? 'ville lagret' : 'lagret'} ${rows.length} enkelttrofeer.`);
+    // PSN kan henge litt etter: mangler noen, prøves det igjen om 5 minutter.
+    savedCount.set(g.id, rows.length);
+    if (rows.length < earnedCount) retryAt.set(g.id, Date.now() + 5 * 60_000);
+  } catch (e) {
+    retryAt.set(g.id, Date.now() + 5 * 60_000);
+    console.log(`[${stamp()}] ${g.title}: kunne ikke lagre enkelttrofeer (${e.message}). Resten synkes som før.`);
+  }
 }
 
 /* ---------- én runde ---------- */
@@ -202,6 +262,7 @@ export async function syncOnce(cfg, { dry = false } = {}) {
       if (playing) console.log(`[${stamp()}] ${g.title}: PSN viser ${c.earned}/${c.total}, loggen har mer – lar loggen stå.`);
       continue;
     }
+    await syncTrophies(cfg, accessToken, g, t, c.earned, dry);
     const same = c.earned === g.trophies_earned && c.total === g.trophies_total && c.platinum === !!g.platinum;
     if (same) { if (playing) console.log(`[${stamp()}] ${g.title}: ${c.earned}/${c.total} (uendret)`); continue; }
     console.log(`[${stamp()}] ${g.title}: ${g.trophies_earned ?? 0}/${g.trophies_total ?? 0} → ${c.earned}/${c.total}${c.platinum ? ' · PLATINUM!' : ''}  (PSN: «${t.trophyTitleName}»)`);
